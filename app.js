@@ -40,6 +40,7 @@
     download: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
     upload: sv('<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>'),
     calendar: sv('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    home: sv('<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'),
     pin: sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
     open: sv('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     board: sv('<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>'),
@@ -90,13 +91,13 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
     catch (e) { if (e && /quota/i.test(e.name + e.message)) toast('Storage is full. Remove some storyboard images, or export a backup.'); }
   }
-  function toast(msg, undo) {
+  function toast(msg, undo, label = 'Undo') {
     let t = document.getElementById('toast');
     if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
     t.innerHTML = '';
     const sp = document.createElement('span'); sp.textContent = msg; t.appendChild(sp);
     if (undo) {
-      const b = document.createElement('button'); b.textContent = 'Undo';
+      const b = document.createElement('button'); b.textContent = label;
       b.onclick = () => { clearTimeout(toast.tm); t.className = ''; undo(); };
       t.appendChild(b);
     }
@@ -123,7 +124,7 @@
   function jobBar(job, here, backAct = 'back') {
     const on = k => here === k ? 'on' : '';
     return `<header class="top jobbar">
-        <button class="icon-btn" data-act="${backAct}" aria-label="Back">${ICON.back}</button>
+        <button class="icon-btn" data-act="go-home" aria-label="All jobs">${ICON.home}</button>
         <div class="grow jb-name" data-act="jb-cal"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>
         <button class="icon-btn hsc" data-act="jb-year" aria-label="Year overview">${ICON.yearcal}</button>
         <button class="icon-btn hsc ${on('board')}" data-act="jb-board" aria-label="Storyboards">${ICON.board}</button>
@@ -173,7 +174,7 @@
   const tagSpan = (p, t) => t.whole ? [p.start, p.end] : [t.start < p.start ? p.start : t.start, t.end > p.end ? p.end : t.end];
   function tagsOn(job, s, p) {
     p = p === undefined ? phaseAt(job, s) : p;
-    if (!p || !p.tags) return [];
+    if (!p || !p.tags || p.type === 'shoot') return [];
     return p.tags.filter(t => { const [a, b] = tagSpan(p, t); return a <= s && s <= b; });
   }
   // what a calendar square says: a deadline's label, then the day's tags
@@ -183,6 +184,7 @@
     const dl = deadlineAt(job, s);
     if (dl && (dl.label || (p && p !== dl))) out.push(dl.label || 'Deadline');
     tagsOn(job, s, p).forEach(t => out.push(t.name));
+    if (p && p.type === 'shoot' && job.boards) boardsOn(job, s).forEach(b => out.push(b.name));
     return out;
   }
   const tagName = (p, id) => { const t = p && p.tags && p.tags.find(x => x.id === id); return t ? t.name : ''; };
@@ -308,7 +310,29 @@
       if (inp) inp.focus({ preventScroll: true });
     }
   }
-  window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+  let PREV = '', LASTH = location.hash;
+  window.addEventListener('hashchange', () => { PREV = LASTH; LASTH = location.hash; route(); window.scrollTo(0, 0); });
+  // path bar: where this page sits in the job (CALENDAR › STORYBOARDS › …)
+  function pathBar(job, trail) {
+    const base = `#/job/${job.id}`;
+    const items = [['Calendar', base], ...trail];
+    return `<nav class="pathbar">${ICON.left}${items.map(([label, h], i) => {
+      const last = i === items.length - 1 && items.length > 1;
+      return (i ? '<span class="psep">›</span>' : '') + (last ? `<span class="pcur">${esc(label)}</span>` : `<a href="${h}">${esc(label)}</a>`);
+    }).join('')}</nav>`;
+  }
+  // crumb back to the page you came from, within the same job
+  function crumbFor(job, fallbackHash, fallbackLabel) {
+    const base = `#/job/${job.id}`;
+    let h = PREV && PREV.startsWith(base) && PREV !== location.hash ? PREV : fallbackHash, label = fallbackLabel;
+    const rest = h.slice(base.length).split('/').filter(Boolean);
+    if (!rest.length) label = 'CALENDAR';
+    else if (rest[0] === 'day') label = fmtDot(rest[1]).toUpperCase();
+    else if (rest[0] === 'assets') label = 'JOB FOLDER';
+    else if (rest[0] === 'board' && rest[1]) { const b = boardsOf(job).find(x => x.id === rest[1]); label = b ? b.name.toUpperCase() : 'STORYBOARD'; }
+    else if (rest[0] === 'board') label = 'STORYBOARDS';
+    return `<a class="crumb" href="${h}">${ICON.left}${esc(label)}</a>`;
+  }
 
   app.addEventListener('click', e => {
     const t = e.target.closest('[data-act]');
@@ -319,6 +343,8 @@
   // actions shared by every screen that shows lists or asset cards
   const COMMON = {
     'jb-year': () => yearSheet(CUR.job, +(viewMonth[CUR.job.id] || (CUR.date || today()).slice(0, 7)).slice(0, 4)),
+    'go-home': () => go('/'),
+    'jb-today': () => { viewMonth[CUR.job.id] = today().slice(0, 7); go(`/job/${CUR.job.id}`); },
     'jb-cal': () => { if (location.hash !== `#/job/${CUR.job.id}`) go(`/job/${CUR.job.id}`); },
     'jb-board': () => go(`/job/${CUR.job.id}/board`),
     'jb-folder': () => go(`/job/${CUR.job.id}/assets`),
@@ -596,7 +622,8 @@
     const examples = { assets: 'Contracts', gear: 'Lighting', contacts: 'Cast' };
     app.innerHTML = `
       ${jobBar(job, 'folder')}
-      <div class="subbar"><h3>Job folder</h3></div>
+      ${pathBar(job, [['Job folder', '']])}
+      <div class="subbar crumbed"><h3 class="caps">Job folder</h3></div>
       <div class="tabs" style="margin-top:14px">${FOLDER_TABS.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="ftab" data-k="${k}">${l}${k === 'gear' && gearMissing(job) ? ICON.bang : ''}</button>`).join('')}</div>
       <div class="tagbar" style="margin:0 0 10px">
         ${tags.length ? `<button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="ftag" data-id="">All</button>` : ''}
@@ -668,7 +695,7 @@
   function folderItemTagSheet(path, id) {
     const job = CUR.job, kind = path.split('|')[2], it = listRef(job, path).find(x => x.id === id);
     if (!it) return;
-    const tags = folderTagsFor(job, kind), multi = kind === 'contacts';
+    const tags = [...folderTagsFor(job, kind)].sort((x, y) => x.name.localeCompare(y.name)), multi = kind === 'contacts';
     let editing = false;
     const chips = () => tags.map(t => {
       const on = tagIds(it).includes(t.id), ed = editing && !t.fixed;
@@ -704,7 +731,7 @@
   function itemCard(job, kind, it) {
     if (!it) return;
     const isC = kind === 'contacts', isA = kind === 'assets', shootC = colorOf(job, 'shoot');
-    const names = tagIds(it).map(id => curTagNameFolder(job, kind, id)).filter(Boolean);
+    const names = tagIds(it).map(id => curTagNameFolder(job, kind, id)).filter(Boolean).sort((x, y) => x.localeCompare(y));
     sheet(`<div class="card-h">${isC ? `<span class="av lg">${initials(it.name)}</span>` : `<span class="av lg box">${isA ? assetIcon(it.url || '') : ICON.box}</span>`}
         <h2 class="sh-title">${esc(it.name)}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit">${ICON.edit}</button></div>
       ${names.length ? `<div class="pv-tags">${names.map(n => `<span class="tchip static">${esc(n)}</span>`).join('')}</div>` : ''}
@@ -715,7 +742,7 @@
       ${it.note ? `<p class="card-note">${esc(it.note)}</p>` : ''}
       ${isC && isCast(it) && (it.days || []).length ? `<label class="f">Schedule</label><div class="cast-sched">${[...it.days].sort().map(d => {
         const blocks = listRef(job, `day|${d}|schedule`).filter(b => (b.items || []).includes(`contacts:${it.id}`)).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-        return `<div class="cs-day"><button class="cs-date" data-sched="${d}">${esc(dayNameShort(job, d))}${ICON.right}</button>${blocks.length ? blocks.map(b => `<div class="cs-blk">${ICON.clock}<b>${b.start || ''}${b.end ? `–${b.end}` : ''}</b> ${esc(b.title || '')}</div>`).join('') : '<div class="cs-blk muted">No time blocks yet</div>'}</div>`;
+        return `<div class="cs-day"><button class="cs-date" data-sched="${d}">${fmtDot(d)}${ICON.right}</button>${blocks.length ? blocks.map(b => `<div class="cs-blk">${ICON.clock}<b>${b.start || ''}${b.end ? `–${b.end}` : ''}</b> ${esc(b.title || '')}</div>`).join('') : '<div class="cs-blk muted">No time blocks yet</div>'}</div>`;
       }).join('')}</div>` : ''}
       ${(it.days || []).length ? `<button class="fd daysbtn lg" id="dd" style="background:${tint(shootC)};color:${deep(shootC)}">${ICON.calendar}<span>On the calendar</span></button><div id="ddl" style="display:none"></div>` : '<p class="muted small" style="margin-top:12px">Not on the calendar yet.</p>'}`, el => {
       el.querySelector('#ed').onclick = () => isA ? assetSheet('ws|job|assets', it.id) : folderItemSheet(job, kind, it);
@@ -935,10 +962,10 @@
   }
 
   const ctagLine = (job, it) => {
-    const n = tagIds(it).map(id => curTagNameFolder(job, 'contacts', id)).filter(Boolean).join(' · ');
+    const n = tagIds(it).map(id => curTagNameFolder(job, 'contacts', id)).filter(Boolean).sort((x, y) => x.localeCompare(y)).join(' · ');
     return `<button class="itag ib ctl" data-act="item-tag" data-path="ws|job|contacts" data-id="${it.id}">${ICON.tag}${n ? esc(n) : 'Add tag'}</button>`;
   };
-  const ftagChips = (job, kind, it) => tagIds(it).map(id => curTagNameFolder(job, kind, id)).filter(Boolean).map(n => `<span class="itag">${esc(n)}</span>`).join('');
+  const ftagChips = (job, kind, it) => tagIds(it).map(id => curTagNameFolder(job, kind, id)).filter(Boolean).sort((x, y) => x.localeCompare(y)).map(n => `<span class="itag">${esc(n)}</span>`).join('');
   function daysEditSheet(job, kind, it) {
     if (!it) return;
     let days = [...(it.days || [])];
@@ -1028,7 +1055,8 @@
     const n = boardsOf(job).length;
     sheet(`<div class="side-h"><div class="grow"><b>${esc(job.name)}</b>${job.client ? `<small>${esc(job.client)}</small>` : ''}</div>
         <button class="icon-btn" id="x" aria-label="Close">${ICON.close}</button></div>
-      <button class="menu-item" id="sb">${ICON.board}<span class="grow">Storyboard</span>${n ? `<span class="count">${n}</span>` : ''}</button>
+      <button class="menu-item" id="yv">${ICON.yearcal}<span class="grow">Year view</span></button>
+      <button class="menu-item" id="sb">${ICON.board}<span class="grow">Storyboards</span>${n ? `<span class="count">${n}</span>` : ''}</button>
       <button class="menu-item" id="as">${ICON.folder2}<span class="grow">Job folder</span>${gearMissing(job) ? ICON.bang : ''}</button>
       <button class="menu-item" id="ed">${ICON.edit}<span class="grow">Edit job</span></button>
       <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>
@@ -1038,6 +1066,7 @@
       });
       el.querySelector('#x').onclick = closeSheet;
       el.querySelector('#sb').onclick = () => { closeSheet(); go(`/job/${job.id}/board`); };
+      el.querySelector('#yv').onclick = () => { closeSheet(); yearSheet(job, +(viewMonth[job.id] || today().slice(0, 7)).slice(0, 4)); };
       el.querySelector('#ed').onclick = () => jobEditor(job);
       el.querySelector('#as').onclick = () => { closeSheet(); go(`/job/${job.id}/assets`); };
       el.querySelector('#ex').onclick = () => exportJob(job);
@@ -1214,9 +1243,11 @@
     };
     sheet(`<div class="yh"><button class="icon-btn" id="yp" aria-label="Previous year">${ICON.left}</button><h2 class="sh-title">${year}</h2><button class="icon-btn" id="yn" aria-label="Next year">${ICON.right}</button></div>
       <div class="yrs">${Array.from({ length: 12 }, (_, m) => month(m)).join('')}</div>`, el => {
-      el.querySelector('#yp').onclick = () => yearSheet(job, year - 1);
-      el.querySelector('#yn').onclick = () => yearSheet(job, year + 1);
-      el.querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { viewMonth[job.id] = b.dataset.ym; closeSheet(); if (location.hash === `#/job/${job.id}`) rerender(); else go(`/job/${job.id}`); });
+      const swap = y => { year = y; el.querySelector('.yh .sh-title').textContent = y; el.querySelector('.yrs').innerHTML = Array.from({ length: 12 }, (_, m) => month(m)).join(''); bindM(); };
+      el.querySelector('#yp').onclick = () => swap(year - 1);
+      el.querySelector('#yn').onclick = () => swap(year + 1);
+      const bindM = () => el.querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { viewMonth[job.id] = b.dataset.ym; closeSheet(); if (location.hash === `#/job/${job.id}`) rerender(); else go(`/job/${job.id}`); });
+      bindM();
     });
   }
 
@@ -1293,10 +1324,19 @@
       <div class="mini" id="mini"></div>
 
       <div id="lbWrap"><label class="f">Label</label><input id="lb" value="${esc(ph ? ph.label || '' : '')}"></div>
+      <div id="sbWrap"><label class="f">Videos this shoot</label><div class="chips" id="sbc"></div></div>
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${isNew ? 'Add to calendar' : 'Save'}</button>
       ${isNew ? '' : `<button class="btn danger block" id="del">${ICON.trash}Delete phase</button>`}`, el => {
+      let pickedB = ph ? [...(ph.boards || [])] : [];
+      const paintB = () => {
+        const bs = boardsOf(job), box = el.querySelector('#sbc');
+        el.querySelector('#sbWrap').style.display = type === 'shoot' ? '' : 'none';
+        box.innerHTML = bs.length ? bs.map(b => `<button type="button" class="chip sbch ${pickedB.includes(b.id) ? 'on' : ''}" data-b="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('') : '<span class="muted small">Make storyboards first, then pick which videos this shoot covers.</span>';
+        box.querySelectorAll('[data-b]').forEach(c => c.onclick = () => { const id = c.dataset.b; pickedB = pickedB.includes(id) ? pickedB.filter(x => x !== id) : [...pickedB, id]; paintB(); });
+      };
       const sync = () => {
+        paintB();
         const ms = !!TYPES[type].milestone;
         el.querySelector('#endWrap').style.display = ms ? 'none' : '';
         el.querySelector('#rbE').style.display = el.querySelector('#rarr').style.display = ms ? 'none' : '';
@@ -1348,8 +1388,9 @@
         const clash = job.phases.find(p => p !== ph && clashes(p.type, type) && !(e < p.start || s > p.end));
         if (clash) { err.textContent = `Clashes with ${phaseLabel(clash)} (${fmtRange(clash.start, clash.end)}). Days hold one phase (deadlines can sit on top).`; return; }
         const label = TYPES[type].milestone ? el.querySelector('#lb').value.trim() : '';
-        if (isNew) job.phases.push({ id: uid(), type, start: s, end: e, label, tags: [] });
-        else Object.assign(ph, { type, start: s, end: e, label });
+        const boards = type === 'shoot' ? pickedB : [];
+        if (isNew) job.phases.push({ id: uid(), type, start: s, end: e, label, tags: [], boards });
+        else Object.assign(ph, { type, start: s, end: e, label, boards });
         sortPhases(job); save();
         viewMonth[job.id] = s.slice(0, 7);
         closeSheet(); rerender();
@@ -1459,13 +1500,13 @@
       body = pre + (cards.length ? `<div class="progs">${cards.join('')}</div>` : '') + extra;
     }
     const dlTop = T.milestone ? p : deadlineAt(job, s);
-    const dayTags = labelsOf(job, s, p).slice(dlTop && (!T.milestone || p.label) ? 1 : 0);
+    const dayTags = p.type === 'shoot' ? [] : labelsOf(job, s, p).slice(dlTop && (!T.milestone || p.label) ? 1 : 0);
     const sbDay = p.type === 'shoot' ? boardsOn(job, s) : [];
     sheet(`<div class="pv-head">${pill}<button class="icon-btn pv-edit" id="edit" aria-label="Edit phase">${ICON.edit}</button><button class="pv-done" id="pvdone" aria-label="Done">${ICON.check}</button></div>
       <div class="pv-title"><h2 class="sh-title pv-date" id="odate">${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} • ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</h2><button class="pv-open" id="open" hidden></button></div>
       ${dlTop || dayTags.length || sbDay.length ? `<div class="pv-tags">${dlTop ? `<button class="dl-pill" id="dlb" style="background:${dlTop.done ? dlLight(job) : colorOf(job, 'deadline')}">${dlTop.done ? ICON.checkSm : ICON.flag}${dlTop.label ? esc(dlTop.label) : 'Deadline'}</button>` : ''}${sbDay.map(b => `<button class="dl-pill sbp" data-b="${b.id}" style="--sbc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}${dayTags.map(t => `<span class="tchip static">${esc(t)}</span>`).join('')}</div>` : ''}
       ${!T.milestone && dayTags.length ? `<button class="tchip add sm" id="qtagbtn">${ICON.plus}Add tag</button>` : ''}
-      ${!T.milestone ? `<form class="add-row pv-tagadd" id="qtag" autocomplete="off" ${dayTags.length ? 'style="display:none"' : ''}><span class="ti">${ICON.tag}</span><input placeholder="Add a tag for this day (optional)" maxlength="40" enterkeyhint="done"><button type="submit" aria-label="Add tag">${ICON.plus}</button></form>` : ''}
+      ${!T.milestone && p.type !== 'shoot' ? `<form class="add-row pv-tagadd" id="qtag" autocomplete="off" ${dayTags.length ? 'style="display:none"' : ''}><span class="ti">${ICON.tag}</span><input placeholder="Add a tag for this day (optional)" maxlength="40" enterkeyhint="done"><button type="submit" aria-label="Add tag">${ICON.plus}</button></form>` : ''}
       ${body}
       ${(() => {
         const sched = p.type === 'shoot' ? [...listRef(job, `day|${s}|schedule`)].filter(x => x.start).sort((a, b) => a.start.localeCompare(b.start)) : [];
@@ -1633,8 +1674,8 @@
     const blocks = timed.map(x => {
       const top = (x.s - from * 60) / 60 * HOUR_PX + 1;
       const h = Math.max((x.e - x.s) / 60 * HOUR_PX - 3, 24);
-      const short = (x.e - x.s) < 50;
-      return `<div class="blk tl-b ${short ? 'short' : ''}" style="--c:${color};--bg:${tint(color)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}">${blkInner(x.b)}</div>`;
+      const short = (x.e - x.s) < 50, mid = !short && (x.e - x.s) < 80;
+      return `<div class="blk tl-b ${short ? 'short' : mid ? 'mid' : ''}" style="--c:${color};--bg:${tint(color)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}">${blkInner(x.b)}</div>`;
     }).join('');
     let lines = '';
     for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${pad(h % 24)}:00</span></div>`;
@@ -1714,6 +1755,7 @@
         const bOn = boardsOn(job, s), inB = id => bOn.some(b => b.frames.some(f => f.id === id));
         content = bOn.filter(b => !CUR.sb || CUR.sb === b.id).map(b => listBlock(base + 'shotlist', {
           title: `Shotlist · ${b.name}`, style: 'num', noAdd: true, color: b.color,
+          empty: 'No scenes on this day yet. Send some from the storyboard below.',
           filter: i => i.sb && b.frames.some(f => f.id === i.sb), order: i => b.frames.findIndex(f => f.id === i.sb) })).join('')
           + (CUR.sb ? '' : listBlock(base + 'shotlist', { title: 'Shotlist', style: 'num', filter: i => !i.sb || !inB(i.sb), placeholder: 'Add a shot', empty: bOn.length ? 'Extra shots that aren’t on a storyboard.' : 'No shots yet. Add them here, or send scenes from a storyboard.' }))
           + `<button class="sb-row" data-act="send-frames">${ICON.board}<span class="grow"><b>Storyboard</b><small>Send scenes to this shoot day</small></span>${ICON.right}</button>`;
@@ -1730,7 +1772,8 @@
 
     app.innerHTML = `
       ${jobBar(job, 'day')}
-      <div class="subbar"><h3>${fmtDot(s)}</h3>
+      ${pathBar(job, [])}
+      <div class="subbar crumbed"><h3>${fmtDot(s)}</h3>
         <button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button>
         <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
       </div>
@@ -1738,7 +1781,7 @@
       ${dlAny ? `<div class="dl-banner day ${dlAny.done ? 'done' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}">
         <button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button>
         ${dlAny.done ? ICON.checkSm : ICON.flag}<span class="grow">${dlAny.done ? 'Submitted' : 'Deadline'}${dlAny.label ? ` · ${esc(dlAny.label)}` : ''}</span>${dl ? ICON.right : ''}</div>` : ''}
-      ${sbAll.map(b => { const n = b.frames.filter(f => f.day === s).length; return `<div class="dl-banner day sbb" data-act="open-board" data-id="${b.id}" style="--dc:${b.color}">${ICON.board}<span class="grow">${esc(b.name)} · ${n} scene${n > 1 ? 's' : ''}</span>${ICON.right}</div>`; }).join('')}
+      ${sbAll.map(b => { const n = b.frames.filter(f => f.day === s).length; return `<div class="dl-banner day sbb" data-act="open-board" data-id="${b.id}" style="--dc:${b.color}">${ICON.board}<span class="grow">${esc(b.name)} · ${n ? `${n} scene${n > 1 ? 's' : ''}` : 'no scenes yet'}</span>${ICON.right}</div>`; }).join('')}
       ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${tabOpen(k) ? ICON.bang : ''}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
@@ -1747,6 +1790,9 @@
       </div>` : tab === 'crew' ? `<div class="tagbar">
         <button class="tchip ${!CUR.teamTag ? 'on' : ''}" data-act="teamtag" data-id="">All</button>
         ${CUR.teamTags.map(t => `<button class="tchip ${CUR.teamTag === t.id ? 'on' : ''}" data-act="teamtag" data-id="${t.id}">${esc(t.name)}</button>`).join('')}
+      </div>` : p && p.type === 'shoot' && tab !== 'schedule' ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' && sbOn.length ? `
+        <button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
+        ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : ''}
       </div>` : p && tab === 'schedule' ? `<div class="tagbar spacer"><span class="muted small">Tap the timeline to add a block · hold one to move it</span></div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
         <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-tagid="${t.id}">${esc(t.name)}</button>`).join('')}
@@ -2022,7 +2068,7 @@
     const isPerson = x => x.cat === 'Cast' || x.cat === 'Extra';
     const label = x => `<span class="nm1">${esc(x.name)}</span>${!isPerson(x) ? `<span class="catp">${x.cat}</span>` : x.cat === 'Extra' ? '<span class="catp">Extra</span>' : ''}`;
     const attached = () => b.items.map(k => all().find(x => x.key === k)).filter(Boolean);
-    const rowV = x => `<div class="pk static"><span class="grow" ${isPerson(x) ? `data-card="${x.id}"` : ''}>${label(x)}</span><button class="ibtn" data-rm="${x.key}" aria-label="Remove">${ICON.close}</button></div>`;
+    const rowV = x => `<div class="pk static"><span class="grow" ${isPerson(x) ? `data-card="${x.id}"` : ''}>${label(x)}</span></div>`;
     const rowP = x => `<button class="pk ${b.items.includes(x.key) ? 'on' : ''}" data-k="${x.key}"><span class="tk">${b.items.includes(x.key) ? ICON.check : ''}</span><span class="grow">${label(x)}</span></button>`;
     const cols = (rowFn, arr, emptyI, emptyC) => `<div class="pcols">
       <div class="pcol"><h5>Items</h5>${arr.filter(x => !isPerson(x)).map(rowFn).join('') || `<p class="muted small">${emptyI}</p>`}</div>
@@ -2329,7 +2375,10 @@
     return job.boards;
   }
   const allFrames = job => boardsOf(job).flatMap(b => b.frames);
-  const boardsOn = (job, s) => boardsOf(job).filter(b => b.frames.some(f => f.day === s));
+  const boardsOn = (job, s) => {
+    const p = phaseAt(job, s), picked = p && p.type === 'shoot' ? p.boards || [] : [];
+    return boardsOf(job).filter(b => picked.includes(b.id) || b.frames.some(f => f.day === s));
+  };
   function shootDays(job) {
     const out = [];
     sortPhases(job).filter(p => p.type === 'shoot').forEach(p => { for (let d = p.start; d <= p.end; d = addDays(d, 1)) out.push(d); });
@@ -2400,7 +2449,8 @@
     const bs = boardsOf(job);
     app.innerHTML = `
       ${jobBar(job, 'board')}
-      <div class="subbar"><h3>Storyboards</h3></div>
+      ${pathBar(job, [['Storyboards', '']])}
+      <div class="subbar crumbed"><h3 class="caps">Storyboards</h3></div>
       ${bs.length ? `<div class="sbgrid">${bs.map(b => boardCard(b, `data-act="open" data-id="${b.id}"`)).join('')}</div>`
         : `<div class="empty">${ICON.board}<strong>No storyboards yet</strong>Make one for each video in this job, then send its scenes to shoot days.</div>`}
       <button class="fab" data-act="add">${ICON.plus}<span>New storyboard</span></button>`;
@@ -2438,14 +2488,46 @@
     });
   }
 
-  const sceneOpen = {};
+  const sceneOpen = {}, selScenes = {};
+  function sendScenesSheet(job, b, ids) {
+    const st = { day: '' };
+    const n = ids.length, shootC = colorOf(job, 'shoot');
+    sheet(`<h2 class="sh-title">Send ${n} scene${n > 1 ? 's' : ''}</h2><p class="sh-sub">Shoot days are red. A free day becomes a shoot day.</p>
+      <div class="mini" id="sm"></div><p class="muted small" id="mv"></p><div class="err" id="er"></div>
+      <button class="btn primary block" id="sv">Pick a day</button>`, el => {
+      const btn = el.querySelector('#sv'), mv = el.querySelector('#mv'), er = el.querySelector('#er');
+      const paint = () => {
+        btn.textContent = st.day ? `Send to ${fmtDot(st.day)}` : 'Pick a day';
+        const moving = b.frames.filter(f => ids.includes(f.id) && f.day && f.day !== st.day).length;
+        mv.textContent = st.day && moving ? `${moving} ${moving > 1 ? 'are' : 'is'} already on another day and will move.` : '';
+      };
+      mountMini(el.querySelector('#sm'), { job, ym: (shootDays(job)[0] || today()).slice(0, 7), color: () => shootC, range: () => [st.day, st.day],
+        hint: () => 'Tap the day to send them to.',
+        pick: d => { const q = phaseAt(job, d); if (q && q.type !== 'shoot') { er.textContent = `${fmtDay(d)} is ${TYPES[q.type].short}. Pick a shoot day or a free day.`; return false; } er.textContent = ''; st.day = st.day === d ? '' : d; paint(); } });
+      paint();
+      btn.onclick = () => {
+        if (!st.day) { er.textContent = 'Pick a day first.'; return; }
+        ensureShootDay(job, st.day);
+        b.frames.filter(f => ids.includes(f.id)).forEach(f => assignFrame(job, f, st.day, null));
+        delete selScenes[b.id]; save(); closeSheet(); rerender();
+        const d = st.day;
+        toast(`${n} scene${n > 1 ? 's' : ''} sent to ${fmtShort(d)}`, () => { dayTab.shoot = 'shotlist'; go(`/job/${job.id}/day/${d}`); }, 'Open day');
+      };
+    });
+  }
   function renderBoard(job, bid) {
     normalizeBoard(job);
     const b = boardsOf(job).find(x => x.id === bid);
     if (!b) { go(`/job/${job.id}/board`); return; }
     const frames = b.frames, shootC = colorOf(job, 'shoot');
+    const sel = selScenes[bid];
     const rows = frames.map((f, k) => {
       const item = linkedItem(job, f), done = item && item.done;
+      if (sel) return `<li class="frow selrow ${sel.includes(f.id) ? 'on' : ''}" data-act="seltog" data-id="${f.id}">
+        <span class="tk">${sel.includes(f.id) ? ICON.check : ''}</span>
+        <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}</span>
+        ${f.day ? `<span class="dpill" style="background:${tint(shootC)};color:${deep(shootC)}">${fmtDot(f.day)}</span>` : ''}
+      </li>`;
       return `<li class="frow ${done ? 'done' : ''}" data-act="frame" data-id="${f.id}">
         <span class="no">${k + 1}</span>
         <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}${f.note ? `<span class="fn">${esc(f.note)}</span>` : ''}</span>
@@ -2458,14 +2540,18 @@
     }).join('');
     app.innerHTML = `
       ${jobBar(job, 'board')}
-      <div class="subbar"><h3><i class="dot hdot" style="background:${b.color}"></i>${esc(b.name)}</h3>
+      ${pathBar(job, [['Storyboards', `#/job/${job.id}/board`], [b.name, '']])}
+      <div class="subbar crumbed"><h3><i class="dot hdot" style="background:${b.color}"></i>${esc(b.name)}</h3>
         <button class="icon-btn" data-act="edit" aria-label="Edit storyboard">${ICON.edit}</button></div>
-      <div class="scene-add">
+      ${sel ? `<div class="selbar"><button data-act="selall">Select all</button><span class="dsep">•</span><button data-act="selnone">Deselect</button><span class="dsep">•</span><button data-act="selcancel" class="ink">Cancel</button></div>` : ''}
+      <div class="scene-add" style="${sel ? 'display:none' : ''}">
+        ${frames.length ? `<button class="sel-link" data-act="selstart">Select</button>` : ''}
         <button class="tchip add" data-act="scene-add" style="${sceneOpen[b.id] ? 'display:none' : ''}">${ICON.plus}Scene</button>
         <form class="add-row" id="sform" autocomplete="off" style="${sceneOpen[b.id] ? '' : 'display:none'}"><input placeholder="Scene, e.g. Wide of the table" enterkeyhint="done"><button type="submit" aria-label="Add scene">${ICON.plus}</button></form>
       </div>
-      ${frames.length ? `<ul class="frows sbl">${rows}</ul><p class="lp-hint">Tap a scene to view · hold and drag to reorder</p>`
+      ${frames.length ? `<ul class="frows sbl ${sel ? 'selmode' : ''}">${rows}</ul>${sel ? '' : '<p class="lp-hint">Tap a scene to view · hold and drag to reorder</p>'}`
         : `<div class="empty">${ICON.board}<strong>No scenes yet</strong>Add your scenes in order, then send each one to a shoot day's shotlist.</div>`}
+      ${sel ? `<button class="btn primary sendbar" data-act="selsend" ${sel.length ? '' : 'disabled'}>${sel.length ? `Send ${sel.length} to a day` : 'Tick scenes to send'}</button>` : ''}
       <input type="file" id="pf" accept="image/*" hidden>`;
     const byId = el => frames.find(f => f.id === el.dataset.id);
     let picFor = null;
@@ -2492,12 +2578,18 @@
       back: () => go(`/job/${job.id}/board`),
       edit: () => boardSheet(job, b),
       frame: el => frameCard(job, b, byId(el)),
+      selstart: () => { selScenes[b.id] = []; rerender(); },
+      selcancel: () => { delete selScenes[b.id]; rerender(); },
+      selall: () => { selScenes[b.id] = frames.map(f => f.id); rerender(); },
+      selnone: () => { selScenes[b.id] = []; rerender(); },
+      seltog: el => { const a = selScenes[b.id], id = el.dataset.id; selScenes[b.id] = a.includes(id) ? a.filter(x => x !== id) : [...a, id]; rerender(); },
+      selsend: () => { if (selScenes[b.id].length) sendScenesSheet(job, b, selScenes[b.id]); },
       'scene-add': () => { sceneOpen[b.id] = true; app.querySelector('[data-act=scene-add]').style.display = 'none'; sf.style.display = ''; sf.querySelector('input').focus(); },
       pic: (el, e) => { e.stopPropagation(); const f = byId(el); if (f.img) frameCard(job, b, f); else { picFor = f; pf.click(); } },
       cal: (el, e) => { e.stopPropagation(); frameDaySheet(job, b, byId(el), true); },
       sedit: (el, e) => { e.stopPropagation(); frameSheet(job, b, byId(el)); },
     };
-    bindFrameDrag(job, b);
+    if (!sel) bindFrameDrag(job, b);
   }
 
   // frames: hold, then drag up or down to reorder
