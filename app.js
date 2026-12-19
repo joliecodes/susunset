@@ -314,6 +314,7 @@
     const k = t.dataset.long;
     if (k === 'item') editItem(t.dataset.path, t.dataset.id);
     else if (k === 'asset') assetSheet(t.dataset.path, t.dataset.id);
+    else if (k === 'job') jobMenu(getJob(t.dataset.id));
     else if (k === 'tag' && CUR.phase) tagSheet(CUR.job, CUR.phase, CUR.date, CUR.phase.tags.find(x => x.id === t.dataset.id));
   }
 
@@ -349,11 +350,12 @@
     });
     const cards = jobs.map(j => {
       const span = jobSpan(j);
-      return `<a class="job-card" href="#/job/${j.id}">
+      return `<a class="job-card" href="#/job/${j.id}" data-long="job" data-id="${j.id}">
         <div class="jc-top"><div class="grow">
           <div class="jc-name">${esc(j.name)}</div>
           ${j.client ? `<div class="jc-client">${esc(j.client)}</div>` : ''}
-        </div><span class="kind">${j.kind === 'photo' ? ICON.camera + 'Photo' : ICON.video + 'Video'}</span></div>
+        </div><span class="kind">${j.kind === 'photo' ? ICON.camera + 'Photo' : ICON.video + 'Video'}</span>
+        <button class="icon-btn card-more" data-act="card-menu" data-id="${j.id}" aria-label="Job options">${ICON.more}</button></div>
         ${phaseBar(j)}
         <div class="jc-meta"><span>${jobStatus(j)}</span><span>${span ? fmtRange(span[0], span[1]) : ''}</span></div>
       </a>`;
@@ -374,6 +376,7 @@
     ACT = {
       fab: () => fabw.classList.toggle('open'),
       'new-job': () => { fabw.classList.remove('open'); jobEditor(null); },
+      'card-menu': (el, e) => { e.preventDefault(); e.stopPropagation(); jobMenu(getJob(el.dataset.id)); },
       import: () => { fabw.classList.remove('open'); $('#import-file').click(); },
       'menu': homeMenu,
     };
@@ -482,7 +485,11 @@
       <button class="menu-item" id="sb">${ICON.board}<span class="grow">Storyboard</span>${n ? `<span class="count">${n}</span>` : ''}</button>
       <button class="menu-item" id="as">${ICON.folder2}<span class="grow">Job assets</span>${(job.ws && job.ws.job && job.ws.job.assets || []).length ? `<span class="count">${job.ws.job.assets.length}</span>` : ''}</button>
       <button class="menu-item" id="ed">${ICON.edit}<span class="grow">Edit job</span></button>
-      <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>`, el => {
+      <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>
+      <button class="menu-item danger side-del" id="dj">${ICON.trash}<span class="grow">Delete job</span></button>`, el => {
+      el.querySelector('#dj').onclick = () => confirmSheet('Delete this job?', `"${job.name}" and everything in it (phases, notes, assets, storyboard) will be gone for good. Export it first if you might want it back.`, 'Delete job', () => {
+        S.jobs = S.jobs.filter(j => j !== job); save(); go('/'); route(); toast('Job deleted');
+      });
       el.querySelector('#x').onclick = closeSheet;
       el.querySelector('#sb').onclick = () => { closeSheet(); go(`/job/${job.id}/board`); };
       el.querySelector('#ed').onclick = () => jobEditor(job);
@@ -532,7 +539,7 @@
       };
       if (!isNew) el.querySelector('#del').onclick = () =>
         confirmSheet('Delete this job?', `"${job.name}" and everything inside it will be gone for good.`, 'Delete job', () => {
-          S.jobs = S.jobs.filter(j => j !== job); save(); go('/');
+          S.jobs = S.jobs.filter(j => j !== job); save(); go('/'); route();
         });
     });
   }
@@ -599,6 +606,8 @@
       <header class="top">
         <button class="icon-btn" data-act="home" aria-label="Back">${ICON.back}</button>
         <div class="grow"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>
+        <button class="icon-btn hsc" data-act="board" aria-label="Storyboard">${ICON.board}${(job.board || []).length ? `<span class="hbadge">${job.board.length}</span>` : ''}</button>
+        <button class="icon-btn hsc" data-act="jassets" aria-label="Job assets">${ICON.folder2}${(job.ws && job.ws.job && job.ws.job.assets || []).length ? `<span class="hbadge">${job.ws.job.assets.length}</span>` : ''}</button>
         <button class="icon-btn" data-act="job-menu" aria-label="Job options">${ICON.more}</button>
       </header>
       <div class="month-nav">
@@ -609,7 +618,6 @@
       <div class="dow">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
       <div class="grid" id="grid">${cells.join('')}</div>
       <div class="legend">${legend}</div>
-      ${boardRow(job)}
       <div class="section-h"><h4>Timeline</h4></div>
       ${phases || '<p class="muted small" style="margin:0 16px 10px">No phases yet. Add pre-prod, shoot days, post and deadlines.</p>'}
       <button class="btn add-phase" data-act="add-phase">${ICON.plus}Add phase</button>`;
@@ -623,7 +631,9 @@
       'add-phase': () => phaseEditor(job, null, null),
       'job-menu': () => jobMenu(job),
       board: () => go(`/job/${job.id}/board`),
+      jassets: () => go(`/job/${job.id}/assets`),
     };
+    normalizeBoard(job);
 
     // swipe left / right to change month
     const grid = $('#grid');

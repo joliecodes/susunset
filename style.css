@@ -511,3 +511,12 @@ button.title-wrap { width: calc(100% - 32px); border: 0; text-align: left; paddi
 .pv-notes .pv-list + small { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 20px; }
 .cell .sbar.full { background: rgba(255, 255, 255, .9); }
 .pg-h b, .pg-h span { white-space: nowrap; }
+
+.side-del { margin-top: 18px; border-top: 1px solid var(--line); }
+
+/* Job card menu + header shortcuts */
+.card-more { width: 34px; height: 34px; margin: -6px -8px 0 -2px; color: var(--muted); }
+.card-more svg { width: 20px; height: 20px; }
+.hsc { position: relative; color: var(--muted); }
+.hsc svg { width: 21px; height: 21px; }
+.hbadge { position: absolute; top: 3px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
