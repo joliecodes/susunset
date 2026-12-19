@@ -1110,3 +1110,38 @@ a.crumb { text-decoration: none; }
 .cell .dots .bang { width: 11px; height: 11px; box-shadow: 0 0 0 1.2px #fff; }
 .cell .dots .bang { width: 9px; height: 9px; box-shadow: 0 0 0 1px #fff; filter: none; }
 .cell .dots { top: 6.5px; }
+
+/* calendar page without the timeline */
+.cal-empty { margin: 10px 18px; }
+/* pinned notes */
+.ibtn.pinb svg { width: 15px; height: 15px; }
+.ibtn.pinb.on { color: var(--accent); }
+.ibtn.pinb.on svg path:first-child { fill: currentColor; }
+.pv-pins { display: flex; flex-direction: column; gap: 6px; }
+.pv-pin { display: flex; align-items: flex-start; gap: 8px; background: #fff; border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.35; }
+.pv-pin svg { width: 14px; height: 14px; flex: none; color: var(--accent); margin-top: 2px; }
+.pv-pin svg path:first-child { fill: currentColor; }
+.pv-pin span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tchip.static[data-long] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+.mini.tagpick .md { touch-action: none; -webkit-user-select: none; user-select: none; }
+
+/* path bar stays under the job bar */
+.pathbar { position: sticky; z-index: 4; background: var(--bg); }
+
+/* folder storyboard filter on its own line */
+.tagbar.sbrow { margin: -4px 0 10px; }
+.fgen { margin: 16px 18px 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* notes shown with their bullets */
+.card-note, .fn { white-space: pre-line; }
+
+/* notes lists everywhere, like the To-do tab */
+textarea.nhidden { display: none !important; }
+.nwidget { margin-top: 6px; background: #fff; border-radius: 14px; padding: 4px 12px 10px; box-shadow: var(--shadow); }
+.nlist { list-style: none; margin: 0; padding: 0; }
+.nlist li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
+.nlist li .grow { flex: 1; min-width: 0; cursor: text; }
+.nlist .nb { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); flex: none; }
+.nwidget .add-row { margin-top: 8px; }
+.nlist.ro { background: #fff; border-radius: 14px; padding: 2px 14px; margin-top: 12px; }
+.nlist.ro li:last-child { border-bottom: 0; }

@@ -43,6 +43,7 @@
     upload: sv('<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>'),
     calendar: sv('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
     home: sv('<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'),
+    tack: sv('<path d="M9.5 3.5h5l-.8 5.2 3.3 3.3H7l3.3-3.3z"/><path d="M12 12v8.5"/>'),
     pin: sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
     open: sv('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     board: sv('<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>'),
@@ -173,11 +174,16 @@
   function phaseLabel(p) { return p.label ? `${TYPES[p.type].short}: ${p.label}` : TYPES[p.type].name; }
   const openTodoCount = (job, s) => ((job.days && job.days[s] && job.days[s].todo) || []).filter(i => !i.done).length;
   // Tags: named bits of work inside a phase (Script, Props, Friendsgiving…), each with its own days
-  const tagSpan = (p, t) => t.whole ? [p.start, p.end] : [t.start < p.start ? p.start : t.start, t.end > p.end ? p.end : t.end];
+  const tagSpan = (p, t) => {
+    if (t.whole) return [p.start, p.end];
+    if (t.days && t.days.length) { const d = [...t.days].sort(); return [d[0], d[d.length - 1]]; }
+    return [t.start < p.start ? p.start : t.start, t.end > p.end ? p.end : t.end];
+  };
+  const tagHas = (p, t, s) => t.whole ? (p.start <= s && s <= p.end) : t.days && t.days.length ? t.days.includes(s) : (() => { const [a, b] = tagSpan(p, t); return a <= s && s <= b; })();
   function tagsOn(job, s, p) {
     p = p === undefined ? phaseAt(job, s) : p;
     if (!p || !p.tags || p.type === 'shoot') return [];
-    return p.tags.filter(t => { const [a, b] = tagSpan(p, t); return a <= s && s <= b; });
+    return p.tags.filter(t => tagHas(p, t, s));
   }
   // what a calendar square says: a deadline's label, then the day's tags
   function labelsOf(job, s, p) {
@@ -270,6 +276,58 @@
     if (mount) mount(el);
     return el;
   }
+  function bindDrawerSwipe(el, onUp) {
+    let y0 = null, dy = 0, fromTop = false;
+    const start = (y, target) => {
+      fromTop = !!target.closest('.grab, .pv-head, .pv-title') || el.scrollTop <= 0;
+      if (target.closest('input, textarea, button, a, [data-long]') && !target.closest('.grab')) { y0 = null; return; }
+      y0 = y; dy = 0; el.style.transition = 'none';
+    };
+    const move = (y, e) => {
+      if (y0 === null) return;
+      dy = y - y0;
+      if (dy > 0 && el.scrollTop <= 0) { el.style.transform = `translateY(${dy}px)`; if (e.cancelable) e.preventDefault(); }
+      else if (dy < 0 && fromTop) { el.style.transform = `translateY(${Math.max(dy, -60) / 3}px)`; }
+    };
+    const end = () => {
+      if (y0 === null) return;
+      el.style.transition = 'transform .2s ease';
+      if (dy > 90) { el.style.transform = 'translateY(100%)'; setTimeout(() => sheetRoot.querySelector('.backdrop')?.click(), 160); }
+      else if (dy < -70 && fromTop) { el.style.transform = ''; onUp(); }
+      else el.style.transform = '';
+      y0 = null; dy = 0;
+    };
+    el.addEventListener('touchstart', e => start(e.touches[0].clientY, e.target), { passive: true });
+    el.addEventListener('touchmove', e => move(e.touches[0].clientY, e), { passive: false });
+    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  }
+  // every Notes box is a list like the To-do tab: one note per line, add with the field, × to remove
+  const noteLines = v => (v || '').split('\n').map(l => l.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+  const noteHtml = v => { const l = noteLines(v); return l.length ? `<ul class="nlist ro">${l.map(x => `<li><span class="nb"></span><span class="grow">${esc(x)}</span></li>`).join('')}</ul>` : ''; };
+  function noteWidget(ta) {
+    if (ta.dataset.nw) return;
+    ta.dataset.nw = '1';
+    const w = document.createElement('div');
+    w.className = 'nwidget';
+    ta.after(w);
+    ta.classList.add('nhidden');
+    const sync = () => { w.style.display = ta.style.display === 'none' ? 'none' : ''; };
+    const paint = () => {
+      const lines = noteLines(ta.value);
+      w.innerHTML = `${lines.length ? `<ul class="nlist">${lines.map((x, i) => `<li data-i="${i}"><span class="nb"></span><span class="grow" data-ed="${i}">${esc(x)}</span><button type="button" class="ibtn" data-rm="${i}" aria-label="Remove">${ICON.close}</button></li>`).join('')}</ul>` : ''}
+        <div class="add-row nadd"><input placeholder="${esc(ta.placeholder && ta.placeholder !== 'Optional' ? ta.placeholder : 'Add a note')}" enterkeyhint="done"><button type="button" aria-label="Add note">${ICON.plus}</button></div>`;
+      const inp = w.querySelector('input');
+      const add = () => { const v = inp.value.trim(); if (!v) return; ta.value = [...noteLines(ta.value), v].join('\n'); paint(); w.querySelector('input').focus(); };
+      w.querySelector('.nadd button').onclick = add;
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      w.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const l = noteLines(ta.value); l.splice(+b.dataset.rm, 1); ta.value = l.join('\n'); paint(); });
+      w.querySelectorAll('[data-ed]').forEach(s => s.onclick = () => { const l = noteLines(ta.value), v = l.splice(+s.dataset.ed, 1)[0]; ta.value = l.join('\n'); paint(); const i = w.querySelector('input'); i.value = v; i.focus(); });
+    };
+    paint(); sync();
+    new MutationObserver(sync).observe(ta, { attributes: true, attributeFilter: ['style'] });
+    const f = ta.focus.bind(ta); ta.focus = () => { const i = w.querySelector('input'); if (i) i.focus(); else f(); };
+  }
+  new MutationObserver(() => document.querySelectorAll('textarea#nt:not([data-nw])').forEach(noteWidget)).observe(document.body, { childList: true, subtree: true });
   function closeSheet() { sheetRoot.classList.remove('open'); sheetRoot.innerHTML = ''; }
   function confirmSheet(title, msg, okLabel, onOk) {
     sheet(`<h2 class="sh-title">${esc(title)}</h2><p class="sh-sub">${esc(msg)}</p>
@@ -302,6 +360,8 @@
       else if (parts[2] === 'assets') renderJobAssets(job);
       else renderJob(job);
     } else renderHome();
+    const jb = app.querySelector('.jobbar'), pb = app.querySelector('.pathbar');
+    if (jb && pb) pb.style.top = jb.getBoundingClientRect().height + 'px';
   }
   function rerender(focusPath) {
     const y = window.scrollY;
@@ -344,6 +404,13 @@
   });
   // actions shared by every screen that shows lists or asset cards
   const COMMON = {
+    'item-pin': (t, e) => {
+      e.stopPropagation();
+      const arr = listRef(CUR.job, t.dataset.path), it = arr.find(x => x.id === t.dataset.id);
+      if (!it) return;
+      if (!it.pinned && arr.filter(x => x.pinned).length >= 3) { toast('You can pin up to 3 notes.'); return; }
+      it.pinned = !it.pinned; save(); rerender();
+    },
     'jb-year': () => yearSheet(CUR.job, +(viewMonth[CUR.job.id] || (CUR.date || today()).slice(0, 7)).slice(0, 4)),
     'go-home': () => go('/'),
     'jb-today': () => { viewMonth[CUR.job.id] = today().slice(0, 7); go(`/job/${CUR.job.id}`); },
@@ -410,6 +477,7 @@
     else if (k === 'job') jobMenu(getJob(t.dataset.id));
     else if (k === 'ftag' && CUR.job) folderTagSheet(CUR.job, CUR.folderKind, folderTagsFor(CUR.job, CUR.folderKind).find(x => x.id === t.dataset.id));
     else if (k === 'day' && CUR.job) dayQuick(CUR.job, t.dataset.d);
+    else if (k === 'ptag' && CUR.job) { const ph = CUR.job.phases.find(x => x.id === t.dataset.p); if (ph) tagActions(CUR.job, ph, t.dataset.d, (ph.tags || []).find(x => x.id === t.dataset.id)); }
     else if (k === 'tag' && CUR.phase) tagActions(CUR.job, CUR.phase, CUR.date, CUR.phase.tags.find(x => x.id === t.dataset.id));
   }
 
@@ -585,12 +653,16 @@
     }
     return arr;
   }
+  // gear and contacts can belong to storyboards; none means general
+  const itemBoards = (job, it) => (it.boards || []).map(id => (job.boards || []).find(b => b.id === id)).filter(Boolean);
+  const avStyle = (job, it) => { const b = itemBoards(job, it)[0]; return b ? `style="background:${tint(b.color)};color:${deep(b.color)}"` : ''; };
   const isCast = it => tagIds(it).includes('cast');
   const isExtra = it => tagIds(it).includes('extras');
   const tagIds = it => it.tags ? it.tags : it.tag ? [it.tag] : [];
   const dlLight = job => mix(colorOf(job, 'deadline'), '#ffffff', 0.32);
   const initials = n => esc((n || '?').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase());
 
+  const folderBoard = {};
   function renderJobAssets(job) {
     CUR.folder = true;
     const tab = folderTab[job.id] || 'assets';
@@ -600,20 +672,24 @@
     CUR.tag = folderTag[key] || null;
     const shootC = colorOf(job, 'shoot');
     const row = (path, it, kind) => {
-      const icon = kind === 'contacts' ? `<span class="av">${initials(it.name)}</span>`
-        : `<button class="av box gearchk ${it.got ? 'got' : ''}" data-act="gear-got" data-id="${it.id}" aria-label="${it.got ? 'Obtained' : 'Mark as obtained'}">${ICON.box}<i class="gb">✔︎</i></button>`;
-      const sub = kind === 'contacts' ? [it.phone, it.email].filter(Boolean).map(esc).join(' · ') : [it.qty ? `× ${esc(it.qty)}` : '', esc(it.note || '')].filter(Boolean).join(' · ');
+      const icon = kind === 'contacts' ? `<span class="av" ${avStyle(job, it)}>${initials(it.name)}</span>`
+        : `<button class="av box gearchk ${it.got ? 'got' : ''}" ${it.got ? '' : avStyle(job, it)} data-act="gear-got" data-id="${it.id}" aria-label="${it.got ? 'Obtained' : 'Mark as obtained'}">${ICON.box}<i class="gb">✔︎</i></button>`;
+      const sub = kind === 'contacts' ? '' : it.qty ? `× ${esc(it.qty)}` : '';
       return `<li class="frow2" data-act="f-card" data-kind="${kind}" data-id="${it.id}">${icon}
         <span class="fb"><span class="ft">${esc(it.name)}</span>${sub ? `<span class="fn">${sub}</span>` : ''}</span>
         ${itemActs(path, it, calBtn(job, (it.days || []).length, 'f-days', kind, it.id) + `<button class="ibtn" data-act="f-edit" data-kind="${kind}" data-id="${it.id}" aria-label="Edit">${ICON.edit}</button>`)}</li>`;
     };
     const listFor = kind => {
       const path = `ws|job|${kind}`, all = listRef(job, path);
-      const arr = CUR.tag ? all.filter(i => tagIds(i).includes(CUR.tag)) : all;
+      const bsel = folderBoard[`${job.id}|${kind}`];
+      const tagged = CUR.tag ? all.filter(i => tagIds(i).includes(CUR.tag)) : all;
+      const arr = bsel ? tagged.filter(i => (i.boards || []).includes(bsel)) : tagged;
+      const general = bsel ? tagged.filter(i => !(i.boards || []).length) : [];
       const label = kind === 'contacts' ? 'contact' : 'gear item';
       const got = kind === 'gear' ? all.filter(i => i.got).length : 0;
       const gotBar = kind === 'gear' && all.length ? `<div class="gotbar"><span class="muted small">Tap a box icon when it's sorted</span><span class="gotn">${got === all.length ? `<i class="gb on">✔︎</i>` : ''}<b>${got}</b> / ${all.length}</span></div>` : '';
-      return `${gotBar}${arr.length ? `<ul class="frows">${arr.map(i => row(path, i, kind)).join('')}</ul>` : `<p class="muted small" style="margin:14px 16px">No ${kind === 'contacts' ? 'contacts' : 'gear'} yet${CUR.tag ? ' with this tag' : ''}.</p>`}
+      return `${gotBar}${arr.length ? `<ul class="frows">${arr.map(i => row(path, i, kind)).join('')}</ul>` : `<p class="muted small" style="margin:14px 16px">No ${kind === 'contacts' ? 'contacts' : 'gear'} yet${CUR.tag || bsel ? ' here' : ''}.</p>`}
+        ${general.length ? `<div class="fgen">General · for the whole job</div><ul class="frows">${general.map(i => row(path, i, kind)).join('')}</ul>` : ''}
         <button class="btn add-phase" data-act="f-add" data-kind="${kind}" style="margin-top:4px">${ICON.plus}Add ${label}</button>`;
     };
     const hints = {
@@ -627,14 +703,19 @@
       ${pathBar(job, [['Job folder', '']])}
       <div class="subbar crumbed"><h3 class="caps">Job folder</h3></div>
       <div class="tabs" style="margin-top:14px">${FOLDER_TABS.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="ftab" data-k="${k}">${l}${k === 'gear' && gearMissing(job) ? ICON.bang : ''}</button>`).join('')}</div>
+      ${(job.boards || []).length ? `<div class="tagbar sbrow">
+        <button class="tchip ${!folderBoard[`${job.id}|${tab}`] ? 'on' : ''}" data-act="fboard" data-id="">All</button>
+        ${job.boards.map(b => `<button class="tchip sbt ${folderBoard[`${job.id}|${tab}`] === b.id ? 'on' : ''}" data-act="fboard" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
+      </div>` : ''}
       <div class="tagbar" style="margin:0 0 10px">
         ${tags.length ? `<button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="ftag" data-id="">All</button>` : ''}
         ${tags.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="ftag" data-id="${t.id}" data-long="ftag">${esc(t.name)}</button>`).join('')}
         <button class="tchip add" data-act="ftag-add">${ICON.plus}${tags.length ? 'Tag' : `Tag, e.g. ${examples[tab]}`}</button>
       </div>
-      <p class="hint">${hints[tab]}</p>
+
       ${tab === 'assets' ? assetsBlock('ws|job|assets') : listFor(tab)}
-      <p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : 'Tap to edit · long-press a tag to rename it'}</p>`;
+      ${tab !== 'assets' ? `<button class="fab round" data-act="f-add" data-kind="${tab}" aria-label="Add ${tab === 'gear' ? 'gear' : 'contact'}">${ICON.plus}</button>` : ''}
+      ${tab === 'assets' ? '<p class="lp-hint">Tap a card to open · long-press to edit</p>' : ''}`;
     ACT = {
       back: () => go(`/job/${job.id}`),
       'asset-add': el => assetSheet(el.dataset.path, null),
@@ -642,6 +723,7 @@
       ftab: el => { folderTab[job.id] = el.dataset.k; rerender(); },
       ftag: el => { folderTag[key] = el.dataset.id || null; rerender(); },
       'ftag-add': () => folderTagSheet(job, tab, null),
+      fboard: el => { folderBoard[`${job.id}|${tab}`] = el.dataset.id || null; rerender(); },
       'f-add': el => folderItemSheet(job, el.dataset.kind, null),
       'f-edit': (el, e) => { e && e.stopPropagation(); folderItemSheet(job, el.dataset.kind, listRef(job, `ws|job|${el.dataset.kind}`).find(i => i.id === el.dataset.id)); },
       'gear-got': (el, e) => { e.stopPropagation(); const it = listRef(job, 'ws|job|gear').find(i => i.id === el.dataset.id); if (it) { it.got = !it.got; save(); rerender(); } },
@@ -734,14 +816,14 @@
     if (!it) return;
     const isC = kind === 'contacts', isA = kind === 'assets', shootC = colorOf(job, 'shoot');
     const names = tagIds(it).map(id => curTagNameFolder(job, kind, id)).filter(Boolean).sort((x, y) => x.localeCompare(y));
-    sheet(`<div class="card-h">${isC ? `<span class="av lg">${initials(it.name)}</span>` : `<span class="av lg box">${isA ? assetIcon(it.url || '') : ICON.box}</span>`}
+    sheet(`<div class="card-h">${isC ? `<span class="av lg" ${avStyle(job, it)}>${initials(it.name)}</span>` : `<span class="av lg box" ${isA ? '' : avStyle(job, it)}>${isA ? assetIcon(it.url || '') : ICON.box}</span>`}
         <h2 class="sh-title">${esc(it.name)}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit">${ICON.edit}</button></div>
       ${names.length ? `<div class="pv-tags">${names.map(n => `<span class="tchip static">${esc(n)}</span>`).join('')}</div>` : ''}
       ${isC ? `${it.phone ? `<p class="card-line">${ICON.phone}${esc(it.phone)}</p>` : ''}${it.email ? `<p class="card-line">${ICON.mail}${esc(it.email)}</p>` : ''}
         ${it.phone || it.email ? `<div class="row-btns">${it.phone ? `<a class="btn" href="tel:${esc(it.phone)}">${ICON.phone}Call</a>` : ''}${it.email ? `<a class="btn" href="mailto:${esc(it.email)}">${ICON.mail}Email</a>` : ''}</div>` : ''}`
         : isA ? `${it.url ? `<p class="card-line">${ICON.link}${esc(domainOf(it.url))}</p><a class="btn block" href="${esc(it.url)}" target="_blank" rel="noopener">${ICON.open}Open link</a>` : ''}`
         : `${it.qty ? `<p class="card-line">${ICON.box}Quantity: <b>${esc(it.qty)}</b></p>` : ''}`}
-      ${it.note ? `<p class="card-note">${esc(it.note)}</p>` : ''}
+      ${it.note ? noteHtml(it.note) : ''}
       ${isC && isCast(it) && (it.days || []).length ? `<label class="f">Schedule</label><div class="cast-sched">${[...it.days].sort().map(d => {
         const blocks = listRef(job, `day|${d}|schedule`).filter(b => (b.items || []).includes(`contacts:${it.id}`)).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
         return `<div class="cs-day"><button class="cs-date" data-sched="${d}">${fmtDot(d)}${ICON.right}</button>${blocks.length ? blocks.map(b => `<div class="cs-blk">${ICON.clock}<b>${b.start || ''}${b.end ? `–${b.end}` : ''}</b> ${esc(b.title || '')}</div>`).join('') : '<div class="cs-blk muted">No time blocks yet</div>'}</div>`;
@@ -783,6 +865,7 @@
       ${isC ? `<label class="f">Contact</label>
         <div class="two" style="margin-top:0"><input id="ph" type="tel" inputmode="tel" placeholder="Phone" value="${esc(item ? item.phone || '' : '')}"><input id="em" type="email" inputmode="email" placeholder="Email" value="${esc(item ? item.email || '' : '')}"></div>`
         : `<label class="f">Quantity</label><input id="qt" inputmode="numeric" placeholder="e.g. 2" value="${esc(item ? item.qty || '' : '')}">`}
+      ${(job.boards || []).length ? `<label class="f">Storyboards</label><div class="chips" id="brow">${(job.boards || []).map(b => `<button type="button" class="chip sbch ${(item && (item.boards || []).includes(b.id)) ? 'on' : ''}" data-b="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}</div><p class="muted small" style="margin:6px 2px 0">None picked means it's for the whole job.</p>` : ''}
       <label class="f">Notes</label><textarea id="nt" rows="2" placeholder="${isC ? 'Agency, dietary needs, call time…' : 'Supplier, who brings it, return date…'}">${esc(item ? item.note || '' : '')}</textarea>
       <div class="pv-tags" id="dchips" style="margin-top:12px">${dayChips()}</div>
       <button type="button" class="btn block" id="cal">${ICON.calendar}${days.length ? 'Edit days' : 'Add to calendar'}</button>
@@ -825,6 +908,8 @@
           pick: d => { days = days.includes(d) ? days.filter(x => x !== d) : [...days, d]; el.querySelector('#dchips').innerHTML = dayChips(); },
         });
       };
+      let bsel = item ? [...(item.boards || [])] : [];
+      el.querySelectorAll('#brow [data-b]').forEach(c => c.onclick = () => { const id = c.dataset.b; bsel = bsel.includes(id) ? bsel.filter(x => x !== id) : [...bsel, id]; c.classList.toggle('on', bsel.includes(id)); });
       el.querySelector('#sv').onclick = () => {
         const name = el.querySelector('#nm').value.trim();
         if (!name) { el.querySelector('#err').textContent = isC ? 'Add a name.' : 'Name the item.'; return; }
@@ -833,6 +918,7 @@
         if (isC) { rec.phone = el.querySelector('#ph').value.trim(); rec.email = el.querySelector('#em').value.trim(); }
         else rec.qty = el.querySelector('#qt').value.trim();
         if (isC) { rec.tags = [...tgs]; delete rec.tag; } else if (tg) rec.tag = tg; else delete rec.tag;
+        rec.boards = (job.boards || []).filter(b => bsel.includes(b.id)).map(b => b.id);
         if (!item) listRef(job, path).push(rec);
         save(); closeSheet(); rerender();
       };
@@ -1005,7 +1091,7 @@
     const tags = folderTagsFor(job, 'contacts').filter(t => !sel || t.id === sel);
     const people = onDay(job, 'contacts', s).filter(c => !sel || tagIds(c).includes(sel));
     const line = it => `<li class="frow2" data-act="crew-card" data-id="${it.id}">
-      <span class="av">${initials(it.name)}</span>
+      <span class="av" ${avStyle(job, it)}>${initials(it.name)}</span>
       <span class="fb"><span class="ft">${esc(it.name)}</span>${it.phone ? `<span class="fn">${esc(it.phone)}</span>` : ''}${ctagLine(job, it)}</span>
       <span class="iacts">${it.phone ? `<a class="ibtn tel" href="tel:${esc(it.phone)}" aria-label="Call">${ICON.phone}</a>` : ''}
       ${calBtn(job, true, 'auto-days', 'contacts', it.id)}
@@ -1200,8 +1286,8 @@
       <div class="dow">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
       <div class="grid" id="grid">${cells.join('')}</div>
       <div class="legend">${legend}</div>
-      <div class="section-h"><h4>Timeline</h4><button class="link-btn add-ph" data-act="add-phase">${ICON.plus}Add phase</button></div>
-      ${phases || '<p class="muted small" style="margin:0 16px 10px">No phases yet. Add pre-prod, shoot days, post and deadlines.</p>'}`;
+      ${job.phases.length ? '' : '<p class="muted small cal-empty">No phases yet. Tap Add phase, or hold a day for quick options.</p>'}
+      <button class="fab" data-act="add-phase">${ICON.plus}<span>Add phase</span></button>`;
 
     ACT = {
       home: () => go('/'),
@@ -1506,10 +1592,15 @@
     const sbDay = p.type === 'shoot' ? boardsOn(job, s) : [];
     sheet(`<div class="pv-head">${pill}<button class="icon-btn pv-edit" id="edit" aria-label="Edit phase">${ICON.edit}</button><button class="pv-done" id="pvdone" aria-label="Done">${ICON.check}</button></div>
       <div class="pv-title"><h2 class="sh-title pv-date" id="odate">${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} • ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</h2><button class="pv-open" id="open" hidden></button></div>
-      ${dlTop || dayTags.length || sbDay.length ? `<div class="pv-tags">${dlTop ? `<button class="dl-pill" id="dlb" style="background:${dlTop.done ? dlLight(job) : colorOf(job, 'deadline')}">${dlTop.done ? ICON.checkSm : ICON.flag}${dlTop.label ? esc(dlTop.label) : 'Deadline'}</button>` : ''}${sbDay.map(b => `<button class="dl-pill sbp" data-b="${b.id}" style="--sbc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}${dayTags.map(t => `<span class="tchip static">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${dlTop || dayTags.length || sbDay.length ? `<div class="pv-tags">${dlTop ? `<button class="dl-pill" id="dlb" style="background:${dlTop.done ? dlLight(job) : colorOf(job, 'deadline')}">${dlTop.done ? ICON.checkSm : ICON.flag}${dlTop.label ? esc(dlTop.label) : 'Deadline'}</button>` : ''}${sbDay.map(b => `<button class="dl-pill sbp" data-b="${b.id}" style="--sbc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}${dayTags.map(t => { const tg = tagsOn(job, s, p).find(x => x.name === t); return `<span class="tchip static" ${tg ? `data-long="ptag" data-p="${p.id}" data-d="${s}" data-id="${tg.id}"` : ''}>${esc(t)}</span>`; }).join('')}</div>` : ''}
       ${!T.milestone && dayTags.length ? `<button class="tchip add sm" id="qtagbtn">${ICON.plus}Add tag</button>` : ''}
       ${!T.milestone && p.type !== 'shoot' ? `<form class="add-row pv-tagadd" id="qtag" autocomplete="off" ${dayTags.length ? 'style="display:none"' : ''}><span class="ti">${ICON.tag}</span><input placeholder="Add a tag for this day (optional)" maxlength="40" enterkeyhint="done"><button type="submit" aria-label="Add tag">${ICON.plus}</button></form>` : ''}
       ${body}
+      ${(() => {
+        const np = p.type === 'shoot' ? `day|${s}|notes` : `ws|${p.id}|notes`;
+        const pins = listRef(job, np).filter(i => i.pinned);
+        return pins.length ? `<div class="pv-pins">${pins.map(i => `<div class="pv-pin">${ICON.tack}<span>${esc(i.text)}</span></div>`).join('')}</div>` : '';
+      })()}
       ${(() => {
         const sched = p.type === 'shoot' ? [...listRef(job, `day|${s}|schedule`)].filter(x => x.start).sort((a, b) => a.start.localeCompare(b.start)) : [];
         const np = onDay(job, 'contacts', s).length, ng = onDay(job, 'gear', s).length;
@@ -1539,6 +1630,7 @@
       el.querySelector('#open').onclick = () => { closeSheet(); go(`/job/${job.id}/day/${s}`); };
       { const od = el.querySelector('#odate'); if (od) od.onclick = () => el.querySelector('#open').click(); }
       { const ob = el.querySelector('#openb'); if (ob) ob.onclick = () => el.querySelector('#open').click(); }
+      bindDrawerSwipe(el, () => el.querySelector('#open').click());
       el.querySelectorAll('.pst[data-go]').forEach(b => b.onclick = () => { dayTab[p.type] = b.dataset.go; closeSheet(); go(`/job/${job.id}/day/${s}`); });
       if (dlTop) el.querySelector('#dlb').onclick = () => { dayTab[p.type] = 'deadline'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
       el.querySelector('#edit').onclick = () => phaseEditor(job, p);
@@ -1619,17 +1711,23 @@
       tagBtn = tg ? `<button class="itag ib" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}">${ICON.tag}${esc(tg)}</button>`
         : `<button class="ibtn" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}" aria-label="Tag">${ICON.tag}</button>`;
     }
-    return `<span class="iacts">${tagBtn}${pre}<button class="ibtn" data-act="item-del" data-path="${esc(path)}" data-id="${it.id}" aria-label="Delete">${ICON.close}</button></span>`;
+    const pinBtn = /\|(notes|miscNotes)$/.test(path) ? `<button class="ibtn pinb ${it.pinned ? 'on' : ''}" data-act="item-pin" data-path="${esc(path)}" data-id="${it.id}" aria-label="${it.pinned ? 'Unpin' : 'Pin to the day drawer'}">${ICON.tack}</button>` : '';
+    return `<span class="iacts">${pinBtn}${tagBtn}${pre}<button class="ibtn" data-act="item-del" data-path="${esc(path)}" data-id="${it.id}" aria-label="Delete">${ICON.close}</button></span>`;
   }
   function assetsBlock(path) {
     const all = listRef(CUR.job, path);
-    const arr = CUR.tag ? all.filter(a => tagIds(a).includes(CUR.tag)) : all;
-    const cards = arr.map(a => {
+    const tagged = CUR.tag ? all.filter(a => tagIds(a).includes(CUR.tag)) : all;
+    const bsel = path === 'ws|job|assets' ? folderBoard[`${CUR.job.id}|assets`] : null;
+    const arr = bsel ? tagged.filter(a => (a.boards || []).includes(bsel)) : tagged;
+    const general = bsel ? tagged.filter(a => !(a.boards || []).length) : [];
+    const card = a => {
       const asLink = a.url && path !== 'ws|job|assets';
       return `<${asLink ? 'a' : 'div'} class="asset" ${asLink ? `href="${esc(a.url)}" target="_blank" rel="noopener"` : `data-act="asset-card" data-id="${a.id}"`} data-long="asset" data-path="${esc(path)}" data-id="${a.id}">
         <span class="a-top"><span class="ai">${assetIcon(a.url)}</span>${itemActs(path, a, path === 'ws|job|assets' ? calBtn(CUR.job, (a.days || []).length, 'f-days', 'assets', a.id) : '')}</span><span class="nm">${esc(a.name)}</span><span class="dm">${esc(a.url ? domainOf(a.url) : 'No link')}</span></${asLink ? 'a' : 'div'}>`;
-    }).join('');
-    return `<div class="assets">${cards}<button class="asset add" data-act="asset-add" data-path="${esc(path)}">${ICON.plus}Add link</button></div>`;
+    };
+    const ab = a => { const b = path === 'ws|job|assets' && itemBoards(CUR.job, a)[0]; return b ? card(a).replace('<span class="ai">', `<span class="ai" style="background:${tint(b.color)};color:${deep(b.color)}">`) : card(a); };
+    return `<div class="assets">${arr.map(ab).join('')}<button class="asset add" data-act="asset-add" data-path="${esc(path)}">${ICON.plus}Add link</button></div>
+      ${general.length ? `<div class="fgen">General · for the whole job</div><div class="assets">${general.map(ab).join('')}</div>` : ''}`;
   }
 
   const HOUR_PX = 56;
@@ -1994,49 +2092,71 @@
   }
   function tagSheet(job, p, s, tag, onCreate) {
     const multi = p.start !== p.end;
-    let scope = !multi ? 'day' : !tag ? 'day' : tag.whole ? 'phase' : tag.start === tag.end ? 'day' : 'range';
-    let [a, b] = tag && !tag.whole ? tagSpan(p, tag) : [s, s], picking = 'start';
+    const tagDays = t => { if (t.days && t.days.length) return [...t.days]; const [a, b] = tagSpan(p, t), out = []; for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; };
+    let scope = !multi ? 'day' : !tag ? 'day' : tag.whole ? 'phase' : tagDays(tag).length === 1 && tagDays(tag)[0] === s ? 'day' : 'pick';
+    let days = tag && !tag.whole ? tagDays(tag) : [s];
     const segBtn = (k, l) => `<button type="button" data-k="${k}" class="${scope === k ? 'on' : ''}">${l}</button>`;
     sheet(`<h2 class="sh-title">${tag ? 'Edit tag' : 'New tag'}</h2>
-      <p class="sh-sub">Tags show on the calendar. Tap one on a day to see only its notes, assets and to-dos.</p>
       <input id="tv" maxlength="40" placeholder="e.g. Script, Props, Friendsgiving" value="${esc(tag ? tag.name : '')}">
       ${multi ? `<label class="f">Days</label>
-        <div class="seg" id="scope">${segBtn('day', 'This day')}${segBtn('range', 'Pick days')}${segBtn('phase', 'Whole phase')}</div>
-        <div class="mini" id="tmini" style="${scope === 'range' ? '' : 'display:none'}"></div>` : ''}
+        <div class="seg" id="scope">${segBtn('day', 'This day')}${segBtn('pick', 'Pick days')}${segBtn('phase', 'Whole phase')}</div>
+        <div class="mini tagpick" id="tmini" style="${scope === 'pick' ? '' : 'display:none'}"></div>` : ''}
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${tag ? 'Save' : 'Add tag'}</button>
       ${tag ? `<button class="btn danger block" id="del">${ICON.trash}Delete tag</button>` : ''}`, el => {
       const err = el.querySelector('#err');
       if (multi) {
         const box = el.querySelector('#tmini');
+        const inPhase = d => d >= p.start && d <= p.end;
         const mc = mountMini(box, {
-          job, exclude: p, ym: a.slice(0, 7),
+          job, exclude: p, ym: (days[0] || s).slice(0, 7),
           color: () => colorOf(job, p.type),
-          range: () => [a, b],
-          hint: () => picking === 'end' ? 'Tap the last day.' : 'Tap the first day, then the last day.',
-          pick: d => {
-            if (d < p.start || d > p.end) { err.textContent = `Pick days inside this phase (${fmtRange(p.start, p.end)}).`; return false; }
-            err.textContent = '';
-            if (picking === 'start' || d < a) { a = b = d; picking = 'end'; } else { b = d; picking = 'start'; }
-          },
+          range: () => [null, null],
+          sel: d => days.includes(d),
+          disabled: d => !inPhase(d), disabledMsg: `Pick days inside this phase (${fmtRange(p.start, p.end)}).`,
+          hint: () => `Tap days one by one, or drag across them. ${days.length} picked.`,
+          pick: () => false,
         });
+        // tap toggles a day; drag paints the same state across the days you pass
+        let mode = null, last = null;
+        const apply = d => {
+          if (!d || d === last || !inPhase(d)) return;
+          last = d;
+          days = mode ? [...new Set([...days, d])] : days.filter(x => x !== d);
+          mc.render();
+        };
+        const dayAt = e => { const t = document.elementFromPoint(e.clientX, e.clientY); const c = t && t.closest('.md[data-d]'); return c && box.contains(c) ? c.dataset.d : null; };
+        box.addEventListener('pointerdown', e => {
+          const d = dayAt(e);
+          if (!d || !inPhase(d)) return;
+          e.preventDefault();
+          mode = !days.includes(d); last = null; apply(d);
+          try { box.setPointerCapture(e.pointerId); } catch (x) {}
+        });
+        box.addEventListener('pointermove', e => { if (mode !== null) apply(dayAt(e)); });
+        const end = () => { mode = null; last = null; };
+        box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+        box.addEventListener('touchmove', e => { if (mode !== null) e.preventDefault(); }, { passive: false });
         el.querySelectorAll('#scope button').forEach(bt => bt.onclick = () => {
           scope = bt.dataset.k;
           el.querySelectorAll('#scope button').forEach(x => x.classList.toggle('on', x === bt));
-          box.style.display = scope === 'range' ? '' : 'none';
+          box.style.display = scope === 'pick' ? '' : 'none';
           err.textContent = '';
-          if (scope === 'range') mc.render();
+          if (scope === 'pick') mc.render();
         });
       }
       const tv = el.querySelector('#tv');
       el.querySelector('#sv').onclick = () => {
         const name = tv.value.trim();
         if (!name) { err.textContent = 'Give the tag a name.'; tv.focus(); return; }
-        const days = scope === 'phase' ? { start: p.start, end: p.end, whole: true }
-          : scope === 'range' ? { start: a, end: b, whole: false } : { start: s, end: s, whole: false };
+        if (scope === 'pick' && !days.length) { err.textContent = 'Pick at least one day.'; return; }
+        const sorted = [...days].sort();
+        const span = scope === 'phase' ? { start: p.start, end: p.end, whole: true, days: null }
+          : scope === 'pick' ? { start: sorted[0], end: sorted[sorted.length - 1], whole: false, days: sorted }
+          : { start: s, end: s, whole: false, days: [s] };
         p.tags ||= [];
-        if (tag) Object.assign(tag, { name }, days);
-        else { const t = { id: uid(), name, ...days }; p.tags.push(t); if (onCreate) onCreate(t); else selTag[`${job.id}|${p.id}`] = t.id; }
+        if (tag) Object.assign(tag, { name }, span);
+        else { const t = { id: uid(), name, ...span }; p.tags.push(t); if (onCreate) onCreate(t); else selTag[`${job.id}|${p.id}`] = t.id; }
         save(); closeSheet(); rerender();
       };
       tv.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#sv').click(); });
@@ -2087,7 +2207,7 @@
         const fr = (b.shots || []).map(fid => { const bd = boardsOf(job).find(x => x.frames.some(f => f.id === fid)); return bd ? [bd, bd.frames.find(f => f.id === fid)] : null; }).filter(Boolean);
         return fr.length ? `<label class="f">Shots</label><div class="pcol">${fr.map(([bd, f]) => { const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
       })()}
-      ${b.note ? `<p class="card-note">${esc(b.note)}</p>` : ''}
+      ${b.note ? noteHtml(b.note) : ''}
       <div id="vw"><button type="button" class="fold" id="hrf">${ICON.right}<span>Have ready <span class="opt">${b.items.length ? `· ${b.items.length}` : ''}</span></span></button><div id="hrb" style="display:none"><div id="att">${view()}</div>
         <button class="btn block" id="add">${ICON.plus}Item / Cast</button></div></div>
       <div id="pk" style="display:none"><label class="f">Add to this block</label><div id="pick">${pick()}</div>
@@ -2213,6 +2333,7 @@
       <label class="f">Name</label><input id="nm" placeholder="e.g. Moodboard" value="${esc(item ? item.name : '')}">
       <label class="f">Link</label><input id="url" type="url" inputmode="url" placeholder="${path === 'ws|job|assets' ? 'Paste a link (optional for physical items)' : 'Paste a link'}" value="${esc(item ? item.url : '')}">
       ${canTag(path) ? tagPicker(item ? item.tag : CUR.tag) : ''}
+      ${path === 'ws|job|assets' && (CUR.job.boards || []).length ? `<label class="f">Storyboards</label><div class="chips" id="brow">${CUR.job.boards.map(b => `<button type="button" class="chip sbch ${(item && (item.boards || []).includes(b.id)) ? 'on' : ''}" data-b="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}</div><p class="muted small" style="margin:6px 2px 0">None picked means it's for the whole job.</p>` : ''}
       ${path === 'ws|job|assets' ? `<div class="pv-tags" id="dchips" style="margin-top:12px"></div>
         <button type="button" class="btn block" id="cal">${ICON.calendar}${item && (item.days || []).length ? 'Edit days' : 'Add to calendar'}</button>
         <div class="mini" id="fdm" style="display:none"></div>` : ''}
@@ -2239,6 +2360,8 @@
           });
         };
       }
+      let absel = item ? [...(item.boards || [])] : [];
+      el.querySelectorAll('#brow [data-b]').forEach(c => c.onclick = () => { const id = c.dataset.b; absel = absel.includes(id) ? absel.filter(x => x !== id) : [...absel, id]; c.classList.toggle('on', absel.includes(id)); });
       el.querySelector('#sv').onclick = () => {
         const url = normUrl(el.querySelector('#url').value);
         if (!url && !isFolder) { el.querySelector('#err').textContent = 'Paste a link first.'; return; }
@@ -2246,7 +2369,7 @@
         if (!name) { el.querySelector('#err').textContent = 'Give it a name.'; return; }
         const rec = item || { id: uid() };
         Object.assign(rec, { name, url });
-        if (isFolder) rec.days = [...days].sort();
+        if (isFolder) { rec.days = [...days].sort(); rec.boards = (CUR.job.boards || []).filter(b => absel.includes(b.id)).map(b => b.id); }
         if (tg && canTag(path)) rec.tag = tg; else delete rec.tag;
         if (!item) arr.push(rec);
         save(); closeSheet(); rerender();
@@ -2539,7 +2662,7 @@
       </li>`;
       return `<li class="frow ${done ? 'done' : ''}" data-act="frame" data-id="${f.id}">
         <span class="no">${k + 1}</span>
-        <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}${f.note ? `<span class="fn">${esc(f.note)}</span>` : ''}</span>
+        <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}</span>
         <span class="iacts sacts">
           <button class="ibtn ${f.img ? 'picon' : ''}" data-act="pic" data-id="${f.id}" aria-label="${f.img ? 'Picture' : 'Add a picture'}" ${f.img ? `style="background:${tint(b.color)};color:${deep(b.color)}"` : ''}>${ICON.image}</button>
           <button class="ibtn ${f.day ? 'calon' : ''}" data-act="cal" data-id="${f.id}" aria-label="Shoot day" ${f.day ? `style="background:${tint(shootC)};color:${deep(shootC)}"` : ''}>${done ? ICON.check : ICON.calendar}${f.day ? `<span>${fmtDot(f.day)}</span>` : ''}</button>
@@ -2685,7 +2808,7 @@
         ${f.day ? `<button class="btn xs" id="go">Go to day</button>` : ''}
       </div>
       ${f.img ? `<img class="fcard-img" src="${f.img}" alt="">` : ''}
-      ${f.note ? `<p class="card-note">${esc(f.note)}</p>` : ''}`, el => {
+      ${f.note ? noteHtml(f.note) : ''}`, el => {
       el.querySelector('#ed').onclick = () => frameSheet(job, b, f);
       el.querySelector('#cal').onclick = () => frameDaySheet(job, b, f);
       const g = el.querySelector('#go'); if (g) g.onclick = () => { dayTab.shoot = 'shotlist'; closeSheet(); go(`/job/${job.id}/day/${f.day}`); };
