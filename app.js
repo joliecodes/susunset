@@ -47,6 +47,7 @@
     folder2: sv('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>'),
     exportUp: sv('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>'),
     tag: sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/>'),
+    flag: sv('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
     close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
     bang: '<svg class="bang" viewBox="0 0 16 16" aria-label="To-do pending"><circle cx="8" cy="8" r="8" fill="#F2A541"/><rect x="6.85" y="3.4" width="2.3" height="5.9" rx="1.15" fill="#fff"/><circle cx="8" cy="11.7" r="1.3" fill="#fff"/></svg>',
     logo: `<svg viewBox="0 0 512 512"><defs><clipPath id="lh"><rect width="512" height="292"/></clipPath></defs><rect width="512" height="512" rx="112" fill="#24323A"/><circle cx="256" cy="292" r="118" fill="#E07A5F" clip-path="url(#lh)"/><rect x="104" y="316" width="304" height="24" rx="12" fill="#FBF7F0"/><rect x="144" y="362" width="224" height="24" rx="12" fill="#FBF7F0" opacity=".7"/><rect x="184" y="408" width="144" height="24" rx="12" fill="#FBF7F0" opacity=".45"/></svg>`,
@@ -128,7 +129,11 @@
   }
   const colorOf = (job, type) => (job.colors && job.colors[type]) || TYPES[type].color;
   const getJob = id => S.jobs.find(j => j.id === id);
-  const phaseAt = (job, s) => job.phases.find(p => p.start <= s && s <= p.end);
+  // the day's main phase (a deadline can sit on top of one) and any deadline on that day
+  const phaseAt = (job, s) => { const ps = job.phases.filter(p => p.start <= s && s <= p.end); return ps.find(p => !TYPES[p.type].milestone) || ps[0]; };
+  const deadlineAt = (job, s) => job.phases.find(p => TYPES[p.type].milestone && p.start <= s && s <= p.end);
+  // deadlines may sit on other phases; phases of the same kind may not overlap
+  const clashes = (a, b) => !!TYPES[a].milestone === !!TYPES[b].milestone;
   const sortPhases = job => job.phases.sort((a, b) => a.start.localeCompare(b.start));
   function jobSpan(job) {
     if (!job.phases.length) return null;
@@ -149,7 +154,8 @@
   function labelsOf(job, s, p) {
     p = p === undefined ? phaseAt(job, s) : p;
     const out = [];
-    if (p && TYPES[p.type].milestone && p.label) out.push(p.label);
+    const dl = deadlineAt(job, s);
+    if (dl && (dl.label || (p && p !== dl))) out.push(dl.label || 'Deadline');
     tagsOn(job, s, p).forEach(t => out.push(t.name));
     return out;
   }
@@ -234,7 +240,7 @@
   function route() {
     closeSheet();
     const parts = (location.hash.slice(1) || '/').split('/').filter(Boolean);
-    CUR.job = CUR.date = CUR.phase = CUR.tag = null;
+    CUR.job = CUR.date = CUR.phase = CUR.tag = null; CUR.noTag = false;
     if (parts[0] === 'job') {
       const job = getJob(parts[1]);
       if (!job) { go('/'); return; }
@@ -587,6 +593,8 @@
         bar = `<span class="sbar ${full ? 'full' : ''}" title="${p.type === 'shoot' ? 'Shots' : 'To-dos'} ${done}/${barItems.length} done"><i style="width:${done / barItems.length * 100}%;background:${full ? '#D4A72C' : colorOf(job, p.type)}"></i></span>`;
       }
       if (bar) cls += ' has-bar';
+      const dlOn = p && !TYPES[p.type].milestone && deadlineAt(job, s);
+      if (dlOn) { cls += ' dl'; style += `;box-shadow:inset 0 0 0 2.5px ${colorOf(job, 'deadline')}`; }
       if (s === t) cls += ' today';
       cells.push(`<button class="${cls}" style="${style}" data-act="cell" data-d="${s}">${d}${dot}${bar}${lbls.length ? `<span class="ab2"><span>${esc(lbls[0])}</span>${lbls[1] ? `<span>${esc(lbls[1])}${lbls.length > 2 ? ` +${lbls.length - 2}` : ''}</span>` : ''}</span>` : ''}</button>`);
     }
@@ -724,7 +732,7 @@
       };
       const st = el.querySelector('#st'), en = el.querySelector('#en');
       let picking = ph ? 'start' : (startDate ? 'end' : 'start');
-      const clashFor = (s, e) => job.phases.find(p => p !== ph && !(e < p.start || s > p.end));
+      const clashFor = (s, e) => job.phases.find(p => p !== ph && clashes(p.type, type) && !(e < p.start || s > p.end));
       const updSum = () => {
         const ms = !!TYPES[type].milestone, s = st.value, e = ms ? s : (en.value || s);
         el.querySelector('#sv1').textContent = s ? fmtDay(s) : 'Pick a day';
@@ -763,8 +771,8 @@
         const e = TYPES[type].milestone ? s : (en.value || s);
         if (!s) { err.textContent = 'Pick a date.'; return; }
         if (e < s) { err.textContent = 'End date is before the start date.'; return; }
-        const clash = job.phases.find(p => p !== ph && !(e < p.start || s > p.end));
-        if (clash) { err.textContent = `Clashes with ${phaseLabel(clash)} (${fmtRange(clash.start, clash.end)}). Each day holds one phase for now.`; return; }
+        const clash = job.phases.find(p => p !== ph && clashes(p.type, type) && !(e < p.start || s > p.end));
+        if (clash) { err.textContent = `Clashes with ${phaseLabel(clash)} (${fmtRange(clash.start, clash.end)}). Days hold one phase (deadlines can sit on top).`; return; }
         const label = TYPES[type].milestone ? el.querySelector('#lb').value.trim() : '';
         if (isNew) job.phases.push({ id: uid(), type, start: s, end: e, label, tags: [] });
         else Object.assign(ph, { type, start: s, end: e, label });
@@ -841,9 +849,11 @@
         <p class="pv-first">${ICON.link}${assets.length ? `<b>${assets.length}</b> asset${assets.length > 1 ? 's' : ''} saved` : 'No assets yet'}</p>
         ${notesPreview(notes)}`;
     }
-    const dayTags = labelsOf(job, s, p);
+    const dlTop = !T.milestone && deadlineAt(job, s);
+    const dayTags = labelsOf(job, s, p).slice(dlTop ? 1 : 0);
     sheet(`<div class="pv-head">${pill}</div>
       <h2 class="sh-title">${fmtLong(s)}</h2>
+      ${dlTop ? `<button class="dl-banner" id="dlb" style="--dc:${colorOf(job, 'deadline')}">${ICON.flag}<span class="grow">Deadline${dlTop.label ? ` · ${esc(dlTop.label)}` : ''}</span>${ICON.right}</button>` : ''}
       ${dayTags.length ? `<div class="pv-tags">${dayTags.map(t => `<span class="tchip static">${esc(t)}</span>`).join('')}</div>` : ''}
 
       ${body}
@@ -852,6 +862,7 @@
       <button class="btn primary block" id="open">Open full day</button>
       <button class="btn block" id="edit">${ICON.edit}Edit phase</button>`, el => {
       el.querySelector('#open').onclick = () => { closeSheet(); go(`/job/${job.id}/day/${s}`); };
+      if (dlTop) el.querySelector('#dlb').onclick = () => { dayTab[p.type] = 'deadline'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
       el.querySelector('#edit').onclick = () => phaseEditor(job, p);
       el.querySelector('#misc').onclick = goMisc;
     });
@@ -889,7 +900,7 @@
   // tag button (All view, inside a phase) + delete button for a list item or asset card
   function itemActs(path, it) {
     let tagBtn = '';
-    if (CUR.phase && !CUR.tag && !path.startsWith('ws|job|')) {
+    if (CUR.phase && !CUR.tag && !CUR.noTag && !path.startsWith('ws|job|')) {
       const tg = it.tag ? tagName(CUR.phase, it.tag) : '';
       tagBtn = tg ? `<button class="itag ib" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}">${ICON.tag}${esc(tg)}</button>`
         : `<button class="ibtn" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}" aria-label="Tag">${ICON.tag}</button>`;
@@ -959,6 +970,8 @@
     else if (T.milestone) tabs = [['notes', 'Notes']];
     else tabs = [['assets', 'Assets'], ['clients', 'Clients'], ['notes', 'Notes']];
     if (!tabs.some(t => t[0] === 'notes')) tabs.push(['notes', 'Notes']);
+    const dl = p && !T.milestone ? deadlineAt(job, s) : null;
+    if (dl) tabs.push(['deadline', 'Deadline']);
     let tab = dayTab[key];
     if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
 
@@ -970,7 +983,11 @@
     CUR.tag = p && selTag[selKey] && dayTagList.some(t => t.id === selTag[selKey]) ? selTag[selKey] : null;
     let content = '';
     const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Things to do or deliver on this day.' });
-    if (tab === 'notes') {
+    if (tab === 'deadline' && dl) {
+      CUR.tag = null; CUR.noTag = true;
+      content = listBlock(`ws|${dl.id}|notes`, { title: dl.label || 'Deadline', placeholder: 'What needs to be delivered?', empty: 'Notes for this deadline.' })
+        + `<button class="btn block" data-act="edit-dl" style="width:calc(100% - 32px);margin:0 16px 14px">${ICON.edit}Edit deadline</button>`;
+    } else if (tab === 'notes') {
       const notesPath = !p ? `day|${s}|miscNotes` : p.type === 'shoot' ? `day|${s}|notes` : `ws|${p.id}|notes`;
       const shared = p && p.type !== 'shoot' && !T.milestone && total > 1
         ? `<p class="hint">Notes are shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}. To-do is just for this day.</p>` : '';
@@ -998,7 +1015,8 @@
         <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
       </header>
       <div class="day-chip"><span class="pill" style="${swatchStyle(job, p ? p.type : 'misc')}">${T.short}${total > 1 ? ` · Day ${n} of ${total}` : ''}</span></div>
-      ${p ? `<div class="tagbar">
+      ${dl ? `<button class="dl-banner day" data-act="tab" data-k="deadline" style="--dc:${colorOf(job, 'deadline')}">${ICON.flag}<span class="grow">Deadline${dl.label ? ` · ${esc(dl.label)}` : ''}</span>${ICON.right}</button>` : ''}
+      ${p && tab !== 'deadline' ? `<div class="tagbar">
         <button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-long="tag">${esc(t.name)}</button>`).join('')}
         <button class="tchip add" data-act="tag-add">${ICON.plus}Tag</button>
@@ -1027,6 +1045,7 @@
       board: () => go(`/job/${job.id}/board`),
       'sched-edit': (el, e) => { e.stopPropagation(); schedSheet(`day|${s}|schedule`, el.dataset.id); },
     };
+    ACT['edit-dl'] = () => phaseEditor(job, dl);
     ACT.tag = el => { selTag[selKey] = el.dataset.id || null; rerender(); };
     ACT['tag-add'] = () => tagSheet(job, p, s, null);
     ACT['tag-edit'] = () => tagSheet(job, p, s, p.tags.find(t => t.id === CUR.tag));
