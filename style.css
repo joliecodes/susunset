@@ -1037,3 +1037,29 @@ a.crumb { text-decoration: none; }
 /* hour-ish blocks: content centred top to bottom */
 .tl .tl-b.mid { display: flex; flex-direction: column; justify-content: center; padding-top: 2px; padding-bottom: 2px; }
 .blk .bt { line-height: 1.2; }
+
+/* block kinds */
+.chips.kinds { margin-top: 8px; }
+.kchip { display: inline-flex; align-items: center; gap: 5px; }
+.kchip svg { width: 15px; height: 15px; color: var(--kc); }
+.kchip.on { background: var(--kc); border-color: var(--kc); color: #fff; }
+.kchip.on svg { color: #fff; }
+/* location link on the block, far right */
+.tl .tl-b.haslink { padding-right: 40px; }
+.blk-link { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; margin: 0 !important; border-radius: 50%; background: rgba(255,255,255,.7); color: var(--c) !important; display: grid !important; place-items: center; }
+.blk-link svg { width: 15px; height: 15px; }
+.tl .tl-b a:not(.blk-link) { display: none; }
+.chip.kchip.on { border-color: var(--kc) !important; box-shadow: none; }
+
+/* kind icon next to the block name */
+.blk .bt { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.blk .bt .btt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bki { flex: none; display: grid; place-items: center; color: var(--c); }
+.bki svg { width: 15px; height: 15px; stroke-width: 2.2; }
+.bki.lg svg { width: 20px; height: 20px; }
+.card-h .bki.lg { margin-right: 2px; }
+
+.bki svg { width: 16px; height: 16px; }
+.card-h .bki.lg { margin: 0 2px 0 6px; }
+.card-h .sh-title { flex: 0 1 auto; }
+.sbgrid { margin-top: 18px; }

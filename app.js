@@ -22,6 +22,8 @@
     left: sv('<path d="M15 18l-6-6 6-6"/>'),
     right: sv('<path d="M9 18l6-6-6-6"/>'),
     plus: sv('<path d="M12 5v14M5 12h14"/>'),
+    dots: sv('<circle cx="12" cy="7.2" r="3.4"/><circle cx="7" cy="15.8" r="3.4"/><circle cx="17" cy="15.8" r="3.4"/>'),
+    charge: sv('<rect x="2.5" y="5" width="16.5" height="14" rx="3"/><path d="M22 10v4"/><path d="M12.2 7.5 8.6 12.6h3.8L9.8 16.8"/>'),
     more: sv('<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>'),
     check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'stroke-width="3"'),
     trash: sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
@@ -1654,7 +1656,8 @@
     timed.forEach(x => { if (group.length && x.s >= gEnd) flush(); if (!group.length) gEnd = x.e; group.push(x); gEnd = Math.max(gEnd, x.e); });
     if (group.length) flush();
     const meta = b => `${b.start ? `${b.start}${b.end ? ` – ${b.end}` : ''}` : ''}`;
-    const blkInner = b => `<div class="bt">${esc(b.title || 'Untitled')}</div>
+    const kIcon = b => ICON[(BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot).icon];
+    const blkInner = b => `<div class="bt"><span class="btt">${esc(b.title || 'Untitled')}</span><span class="bki">${kIcon(b)}</span></div>
         ${(b.start || (b.items || []).length || b.loc || (b.shots || []).length) ? `<div class="bm">${b.start ? `<span class="btm">${meta(b)}</span>` : ''}${(() => {
           const ppl = (b.items || []).filter(k => k.startsWith('contacts:')).map(k => listRef(CUR.job, 'ws|job|contacts').find(c => `contacts:${c.id}` === k)).filter(Boolean);
           const cast = ppl.filter(c => isCast(c) || !isExtra(c)), extras = ppl.filter(c => isExtra(c) && !isCast(c));
@@ -1675,7 +1678,8 @@
       const top = (x.s - from * 60) / 60 * HOUR_PX + 1;
       const h = Math.max((x.e - x.s) / 60 * HOUR_PX - 3, 24);
       const short = (x.e - x.s) < 50, mid = !short && (x.e - x.s) < 80;
-      return `<div class="blk tl-b ${short ? 'short' : mid ? 'mid' : ''}" style="--c:${color};--bg:${tint(color)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}">${blkInner(x.b)}</div>`;
+      const bc = blkColor(CUR.job, x.b);
+      return `<div class="blk tl-b ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}">${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
     }).join('');
     let lines = '';
     for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${pad(h % 24)}:00</span></div>`;
@@ -2075,7 +2079,7 @@
       <div class="pcol"><h5>Cast</h5>${arr.filter(isPerson).map(rowFn).join('') || `<p class="muted small">${emptyC}</p>`}</div></div>`;
     const view = () => cols(rowV, attached(), 'None yet', 'None yet');
     const pick = () => cols(rowP, all(), 'Checklist is empty', 'No cast on this day');
-    sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button></div>
+    sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><span class="bki lg" style="color:${blkColor(job, b)}">${ICON[(BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot).icon]}</span><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button></div>
       ${b.start ? `<p class="card-line">${ICON.clock}${b.start}${b.end ? ` – ${b.end}` : ''}</p>` : ''}
       ${b.loc ? `<p class="card-line">${ICON.pin}${esc(b.loc)}</p>` : ''}
       ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
@@ -2271,6 +2275,8 @@
     mark();
   }
 
+  const BLK_KINDS = { shoot: { name: 'Shoot', icon: 'camera' }, down: { name: 'Down time', icon: 'charge', color: '#D49A5E' }, other: { name: 'Other', icon: 'dots', color: '#8C95AE' } };
+  const blkColor = (job, b) => { const k = BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot; return k.color || colorOf(job, 'shoot'); };
   function schedSheet(path, id, hour) {
     const job = CUR.job, s = path.split('|')[1];
     const arr = listRef(job, path);
@@ -2302,6 +2308,7 @@
     const shotLabel = () => `Shots from storyboard <span class="opt">${shots.length ? `· ${shots.length} picked` : 'optional'}</span>`;
     sheet(`<h2 class="sh-title">${item ? 'Edit block' : 'Add to schedule'}</h2>
       <label class="f">Name</label><input id="tt" placeholder="e.g. Scene 3, Lunch, Call time" value="${esc(item ? item.title : '')}">
+      <div class="chips kinds" id="kd">${Object.entries(BLK_KINDS).map(([k, v]) => `<button type="button" class="chip kchip ${(item ? item.kind || 'shoot' : 'shoot') === k ? 'on' : ''}" data-k="${k}" style="--kc:${v.color || colorOf(job, 'shoot')}">${ICON[v.icon]}${v.name}</button>`).join('')}</div>
       <div class="two">
         <div><label class="f">Start</label><input type="time" id="st" value="${st}"></div>
         <div><label class="f">End</label><input type="time" id="en" value="${en}"></div>
@@ -2314,6 +2321,8 @@
       <textarea id="nt" rows="2" placeholder="Optional" style="${hasNote ? '' : 'display:none'}">${esc(item ? item.note || '' : '')}</textarea>
       <button class="btn primary block" id="sv">${item ? 'Save' : 'Add block'}</button>
       ${item ? `<button class="btn danger block" id="del">${ICON.trash}Delete</button>` : ''}`, el => {
+      let kind = item ? item.kind || 'shoot' : 'shoot';
+      el.querySelectorAll('#kd [data-k]').forEach(c => c.onclick = () => { kind = c.dataset.k; el.querySelectorAll('#kd [data-k]').forEach(x => x.classList.toggle('on', x === c)); });
       const box = el.querySelector('#shl');
       const paint = () => {
         if (!box) return;
@@ -2346,7 +2355,7 @@
           loc: el.querySelector('#loc').value.trim(),
           link: normUrl(el.querySelector('#lk').value),
           note: el.querySelector('#nt').value.trim(),
-          shots,
+          shots, kind,
         };
         if (!data.title && !data.note && !shots.length) { el.querySelector('#tt').focus(); return; }
         // a scene lives in one block per day: picking it here takes it off the other
