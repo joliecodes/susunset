@@ -268,15 +268,27 @@
     if (nd.nodeType === 1) dotify(nd); else if (nd.nodeType === 3 && nd.parentNode && SEP.test(nd.nodeValue)) dotify(nd.parentNode);
   }))).observe(document.body, { childList: true, subtree: true });
 
+  // drawers stack: opening one from another remembers the one underneath
+  let sheetStack = [], sheetCur = null;
   function sheet(html, mount, side) {
+    if (sheetCur && sheetRoot.classList.contains('open') && !sheetCur.side) sheetStack.push(sheetCur);
+    sheetCur = { html, mount, side };
     sheetRoot.innerHTML = `<div class="backdrop"></div><div class="sheet${side ? ' side' : ''}" role="dialog">${side ? '' : '<div class="grab"></div>'}${html}</div>`;
     sheetRoot.classList.add('open');
     sheetRoot.querySelector('.backdrop').onclick = closeSheet;
     const el = sheetRoot.querySelector('.sheet');
     if (mount) mount(el);
+    if (!side) bindDrawerSwipe(el);
     return el;
   }
-  function bindDrawerSwipe(el, onUp) {
+  // swipe down: back to the drawer underneath, or close
+  function sheetBack() {
+    const prev = sheetStack.pop();
+    if (!prev) { sheetRoot.querySelector('.backdrop')?.click(); return; }
+    sheetCur = null;
+    const keep = sheetStack; sheet(prev.html, prev.mount, prev.side); sheetStack = keep;
+  }
+  function bindDrawerSwipe(el) {
     let y0 = null, dy = 0, fromTop = false;
     const start = (y, target) => {
       fromTop = !!target.closest('.grab, .pv-head, .pv-title') || el.scrollTop <= 0;
@@ -293,7 +305,7 @@
       if (y0 === null) return;
       el.style.transition = 'transform .2s ease';
       if (dy > 90) { el.style.transform = 'translateY(100%)'; setTimeout(() => sheetRoot.querySelector('.backdrop')?.click(), 160); }
-      else if (dy < -70 && fromTop) { el.style.transform = ''; onUp(); }
+      else if (dy < -70 && fromTop && el._onUp) { el.style.transform = ''; el._onUp(); }
       else el.style.transform = '';
       y0 = null; dy = 0;
     };
@@ -328,7 +340,7 @@
     const f = ta.focus.bind(ta); ta.focus = () => { const i = w.querySelector('input'); if (i) i.focus(); else f(); };
   }
   new MutationObserver(() => document.querySelectorAll('textarea#nt:not([data-nw])').forEach(noteWidget)).observe(document.body, { childList: true, subtree: true });
-  function closeSheet() { sheetRoot.classList.remove('open'); sheetRoot.innerHTML = ''; }
+  function closeSheet() { sheetRoot.classList.remove('open'); sheetRoot.innerHTML = ''; sheetStack = []; sheetCur = null; }
   function confirmSheet(title, msg, okLabel, onOk) {
     sheet(`<h2 class="sh-title">${esc(title)}</h2><p class="sh-sub">${esc(msg)}</p>
       <button class="btn danger block" id="ok">${ICON.trash}${esc(okLabel)}</button>
@@ -1660,7 +1672,7 @@
       el.querySelector('#open').onclick = () => { closeSheet(); go(`/job/${job.id}/day/${s}`); };
       { const od = el.querySelector('#odate'); if (od) od.onclick = () => el.querySelector('#open').click(); }
       { const ob = el.querySelector('#openb'); if (ob) ob.onclick = () => el.querySelector('#open').click(); }
-      bindDrawerSwipe(el, () => el.querySelector('#open').click());
+      el._onUp = () => el.querySelector('#open').click();
       el.querySelectorAll('.pst[data-go]').forEach(b => b.onclick = () => { dayTab[p.type] = b.dataset.go; closeSheet(); go(`/job/${job.id}/day/${s}`); });
       if (dlTop) el.querySelector('#dlb').onclick = () => { dayTab[p.type] = 'deadline'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
       el.querySelector('#edit').onclick = () => phaseEditor(job, p);

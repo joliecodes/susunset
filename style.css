@@ -1157,3 +1157,10 @@ textarea.nhidden { display: none !important; }
 .mhead { background: rgba(251, 247, 240, .72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .calstrip { background: rgba(251, 247, 240, .9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .msec .dow { padding-top: 2px; }
+/* month frost fades out at its bottom edge */
+.mhead { padding-bottom: 18px; margin-bottom: -10px; -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent); mask-image: linear-gradient(to bottom, #000 62%, transparent); }
+
+/* month name: soft fade, no hard edge */
+.mhead { -webkit-mask-image: none; mask-image: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(to bottom, rgba(251, 247, 240, .97) 0%, rgba(251, 247, 240, .9) 45%, rgba(251, 247, 240, .55) 75%, rgba(251, 247, 240, 0) 100%);
+  padding-bottom: 22px; margin-bottom: -14px; }
