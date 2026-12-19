@@ -373,7 +373,12 @@
     }
   }
   let PREV = '', LASTH = location.hash;
-  window.addEventListener('hashchange', () => { PREV = LASTH; LASTH = location.hash; route(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => {
+    PREV = LASTH; LASTH = location.hash;
+    const m = location.hash.match(/^#\/job\/([^/]+)$/);
+    if (m) { const j = getJob(m[1]); if (j) calJump[j.id] = viewMonth[j.id] || defaultMonth(j); }
+    route(); window.scrollTo(0, 0);
+  });
   // path bar: where this page sits in the job (CALENDAR › STORYBOARDS › …)
   function pathBar(job, trail) {
     const base = `#/job/${job.id}`;
@@ -413,7 +418,7 @@
     },
     'jb-year': () => yearSheet(CUR.job, +(viewMonth[CUR.job.id] || (CUR.date || today()).slice(0, 7)).slice(0, 4)),
     'go-home': () => go('/'),
-    'jb-today': () => { viewMonth[CUR.job.id] = today().slice(0, 7); go(`/job/${CUR.job.id}`); },
+    'jb-today': () => { viewMonth[CUR.job.id] = today().slice(0, 7); calJump[CUR.job.id] = viewMonth[CUR.job.id]; go(`/job/${CUR.job.id}`); },
     'jb-cal': () => { if (location.hash !== `#/job/${CUR.job.id}`) go(`/job/${CUR.job.id}`); },
     'jb-board': () => go(`/job/${CUR.job.id}/board`),
     'jb-folder': () => go(`/job/${CUR.job.id}/assets`),
@@ -1169,6 +1174,7 @@
     sheet(`<h2 class="sh-title">${isNew ? 'New job' : 'Edit job'}</h2>
       <label class="f">Job name</label><input id="nm" placeholder="e.g. Thermomix CNY film" value="${esc(draft.name)}">
       <label class="f">Client</label><input id="cl" placeholder="Optional" value="${esc(draft.client)}">
+      <label class="f">Starts</label><input id="sm" type="month" value="${esc(draft.startMonth || today().slice(0, 7))}">
       <label class="f">Type</label>
       <div class="seg" id="kind"><button data-k="video" class="${draft.kind !== 'photo' ? 'on' : ''}">${ICON.video}Video</button><button data-k="photo" class="${draft.kind === 'photo' ? 'on' : ''}">${ICON.camera}Photo</button></div>
       <div class="f-row"><label class="f">Colours</label><button type="button" class="link-btn" id="reset">${ICON.reset}Reset</button></div>
@@ -1192,11 +1198,14 @@
         const name = el.querySelector('#nm').value.trim();
         if (!name) { el.querySelector('#err').textContent = 'Give the job a name.'; return; }
         const client = el.querySelector('#cl').value.trim();
+        const startMonth = /^\d{4}-\d{2}$/.test(el.querySelector('#sm').value) ? el.querySelector('#sm').value : today().slice(0, 7);
         if (isNew) {
-          const j = { id: uid(), name, client, kind: draft.kind, colors: draft.colors, phases: [], ws: {}, days: {}, created: Date.now() };
+          const j = { id: uid(), name, client, startMonth, kind: draft.kind, colors: draft.colors, phases: [], ws: {}, days: {}, created: Date.now() };
+          viewMonth[j.id] = startMonth;
           S.jobs.push(j); save(); closeSheet(); go(`/job/${j.id}`);
         } else {
-          Object.assign(job, { name, client, kind: draft.kind, colors: draft.colors });
+          if (startMonth !== job.startMonth) { viewMonth[job.id] = startMonth; calJump[job.id] = startMonth; }
+          Object.assign(job, { name, client, startMonth, kind: draft.kind, colors: draft.colors });
           save(); closeSheet(); rerender();
         }
       };
@@ -1212,6 +1221,7 @@
      ========================================================= */
   function defaultMonth(job) {
     const t = today(), span = jobSpan(job);
+    if (!span && job.startMonth) return job.startMonth;
     if (span && (t < span[0] || t > span[1])) return span[0].slice(0, 7);
     return t.slice(0, 7);
   }
@@ -1220,11 +1230,14 @@
     const d = new Date(y, m - 1 + n, 1);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   }
-  function renderJob(job) {
-    const ym = viewMonth[job.id] || (viewMonth[job.id] = defaultMonth(job));
+  const calJump = {}, seenCal = {};
+  // the page scroller (a frame in the preview, the window in the app)
+  const scroller = () => document.getElementById('vp');
+  const scrollY0 = () => scroller() ? scroller().scrollTop : window.scrollY;
+  const scrollToY = y => scroller() ? (scroller().scrollTop = y) : window.scrollTo(0, y);
+  function monthCells(job, ym) {
     const [y, m] = ym.split('-').map(Number);
-    const first = new Date(y, m - 1, 1);
-    const offset = (first.getDay() + 6) % 7; // Monday first
+    const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7; // Monday first
     const dim = new Date(y, m, 0).getDate();
     const t = today();
     const cells = [];
@@ -1265,54 +1278,71 @@
       cells.push(`<button class="${cls}" style="${style}" data-act="cell" data-long="day" data-d="${s}">${d}${dot}${bar}${lbls.length ? `<span class="ab2">${labelHtml}</span>` : ''}</button>`);
     }
     while (cells.length % 7) cells.push('<div class="cell blank"></div>');
-
+    return cells.join('');
+  }
+  // months shown: the month before the first phase to the month after the last (or this month + 2)
+  function calMonths(job) {
+    const span = jobSpan(job), t = job.startMonth || today().slice(0, 7);
+    let a = span ? shiftMonth(span[0].slice(0, 7), -1) : t, b = span ? shiftMonth(span[1].slice(0, 7), 1) : shiftMonth(t, 2);
+    if (job.startMonth && job.startMonth < a) a = job.startMonth;
+    const v = viewMonth[job.id];
+    if (v && v < a) a = v;
+    if (v && v > b) b = v;
+    const out = [];
+    for (let x = a; x <= b && out.length < 36; x = shiftMonth(x, 1)) out.push(x);
+    return out;
+  }
+  function renderJob(job) {
+    if (!viewMonth[job.id]) viewMonth[job.id] = defaultMonth(job);
+    const months = calMonths(job);
     const legend = TYPE_ORDER.map(tp => `<span><i class="dot" style="background:${colorOf(job, tp)}"></i>${TYPES[tp].short}</span>`).join('');
-    const phases = sortPhases(job).map(p => {
-      const n = diffDays(p.start, p.end) + 1;
-      return `<button class="phase-row ${p.end < today() ? 'past' : ''}" data-act="phase" data-id="${p.id}">
-        <span class="swatch" style="background:${colorOf(job, p.type)}"></span>
-        <span class="grow"><div class="pt">${p.type === 'deadline' ? `<span class="dltl" style="color:${p.done ? dlLight(job) : colorOf(job, 'deadline')}">${p.done ? ICON.checkSm : ICON.flagSolid}</span>${esc(p.label || 'Deadline')}` : esc(phaseLabel(p))}</div><div class="pd">${p.start === p.end ? fmtShort(p.start) : `${fmtShort(p.start)} – ${fmtShort(p.end)}`}${n > 1 ? ` · ${n} days` : ''}</div>
-</span>
-        ${ICON.right}</button>`;
-    }).join('');
-
     app.innerHTML = `
       ${jobBar(job, 'cal', 'home')}
-      <div class="month-nav">
-        <button class="icon-btn" data-act="prev" aria-label="Previous month">${ICON.left}</button>
-        <h3>${MONTHS[m - 1]} ${y}</h3>
-        <button class="icon-btn" data-act="next" aria-label="Next month">${ICON.right}</button>
+      <div class="calstrip">
+        <div class="legend">${legend}</div>
       </div>
-      <div class="dow">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
-      <div class="grid" id="grid">${cells.join('')}</div>
-      <div class="legend">${legend}</div>
       ${job.phases.length ? '' : '<p class="muted small cal-empty">No phases yet. Tap Add phase, or hold a day for quick options.</p>'}
+      ${months.map(ym => { const [y, m] = ym.split('-').map(Number); return `<section class="msec" data-ym="${ym}">
+        <h3 class="mhead">${MONTHS[m - 1]} ${y}</h3>
+        <div class="dow">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
+        <div class="grid">${monthCells(job, ym)}</div></section>`; }).join('')}
+      <div style="height:90px"></div>
       <button class="fab" data-act="add-phase">${ICON.plus}<span>Add phase</span></button>`;
 
     ACT = {
       home: () => go('/'),
-      prev: () => { viewMonth[job.id] = shiftMonth(ym, -1); rerender(); },
-      next: () => { viewMonth[job.id] = shiftMonth(ym, 1); rerender(); },
       cell: el => preview(job, el.dataset.d),
       phase: el => phaseEditor(job, job.phases.find(p => p.id === el.dataset.id)),
       'add-phase': () => phaseEditor(job, null, null),
       'job-menu': () => jobMenu(job),
       board: () => go(`/job/${job.id}/board`),
       jassets: () => go(`/job/${job.id}/assets`),
-      year: () => yearSheet(job, +ym.slice(0, 4)),
+      year: () => yearSheet(job, +viewMonth[job.id].slice(0, 4)),
     };
     normalizeBoard(job);
-
-    // swipe left / right to change month
-    const grid = $('#grid');
-    let sx = null, sy = null;
-    grid.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-    grid.addEventListener('touchend', e => {
-      if (sx == null) return;
-      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-      sx = null;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) ACT[dx < 0 ? 'next' : 'prev']();
-    }, { passive: true });
+    // pinned strip + month titles sit under the job bar
+    const jb = app.querySelector('.jobbar'), strip = app.querySelector('.calstrip');
+    const h1 = jb.getBoundingClientRect().height;
+    strip.style.top = h1 + 'px';
+    const h2 = h1 + strip.getBoundingClientRect().height;
+    app.querySelectorAll('.mhead').forEach(hd => hd.style.top = h2 + 'px');
+    // remember which month is on screen
+    const onScroll = () => {
+      let cur = months[0];
+      app.querySelectorAll('.msec').forEach(sec => { if (sec.getBoundingClientRect().top - h2 < 120) cur = sec.dataset.ym; });
+      viewMonth[job.id] = cur;
+    };
+    const tgt = scroller() || window;
+    const onScroll2 = () => { if (!app.querySelector('.calstrip')) { tgt.removeEventListener('scroll', onScroll2); return; } onScroll(); };
+    tgt.addEventListener('scroll', onScroll2, { passive: true });
+    if (!seenCal[job.id]) { seenCal[job.id] = 1; if (!calJump[job.id]) calJump[job.id] = viewMonth[job.id]; }
+    if (calJump[job.id]) {
+      const ym = calJump[job.id]; delete calJump[job.id];
+      requestAnimationFrame(() => {
+        const sec = app.querySelector(`.msec[data-ym="${ym}"]`);
+        if (sec) scrollToY(scrollY0() + sec.getBoundingClientRect().top - (scroller() ? scroller().getBoundingClientRect().top : 0) - h2 + 4);
+      });
+    }
   }
 
   // 12-month overview: dots on planned days, tap a month to jump there
@@ -1334,7 +1364,7 @@
       const swap = y => { year = y; el.querySelector('.yh .sh-title').textContent = y; el.querySelector('.yrs').innerHTML = Array.from({ length: 12 }, (_, m) => month(m)).join(''); bindM(); };
       el.querySelector('#yp').onclick = () => swap(year - 1);
       el.querySelector('#yn').onclick = () => swap(year + 1);
-      const bindM = () => el.querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { viewMonth[job.id] = b.dataset.ym; closeSheet(); if (location.hash === `#/job/${job.id}`) rerender(); else go(`/job/${job.id}`); });
+      const bindM = () => el.querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { viewMonth[job.id] = b.dataset.ym; calJump[job.id] = b.dataset.ym; closeSheet(); if (location.hash === `#/job/${job.id}`) rerender(); else go(`/job/${job.id}`); });
       bindM();
     });
   }
@@ -1480,7 +1510,7 @@
         if (isNew) job.phases.push({ id: uid(), type, start: s, end: e, label, tags: [], boards });
         else Object.assign(ph, { type, start: s, end: e, label, boards });
         sortPhases(job); save();
-        viewMonth[job.id] = s.slice(0, 7);
+        viewMonth[job.id] = s.slice(0, 7); calJump[job.id] = s.slice(0, 7);
         closeSheet(); rerender();
       };
       if (!isNew) el.querySelector('#del').onclick = () =>
