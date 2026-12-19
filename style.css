@@ -1097,3 +1097,16 @@ a.crumb { text-decoration: none; }
 .cell { font-size: 12px; line-height: 1.25; }
 .cell .dots .bang { width: 10px; height: 10px; box-shadow: 0 0 0 1.5px #fff; }
 .cell .dots { top: 6px; right: 5px; }
+/* day drawers: the same gap between every line */
+.sheet:has(> .pv-head) { display: flex; flex-direction: column; gap: 14px; }
+.sheet:has(> .pv-head) > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.sheet:has(> .pv-head) > .grab { margin: 0 auto -4px !important; }
+.sheet:has(> .pv-head) > .tchip, .sheet:has(> .pv-head) > button.tchip, .sheet:has(> .pv-head) > .pv-addtodo { align-self: flex-start; }
+.sheet:has(> .pv-head) .pv-tags { margin: 0; }
+.sheet:has(> .pv-head) .progs { margin: 0; }
+/* calendar: smaller numbers, badge the same height and level with them */
+.cell { font-size: 11px; line-height: 13px; padding-top: 6px; }
+.cell .dots { top: 6px; right: 5px; height: 13px; align-items: center; }
+.cell .dots .bang { width: 11px; height: 11px; box-shadow: 0 0 0 1.2px #fff; }
+.cell .dots .bang { width: 9px; height: 9px; box-shadow: 0 0 0 1px #fff; filter: none; }
+.cell .dots { top: 6.5px; }
