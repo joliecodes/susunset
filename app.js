@@ -9,10 +9,10 @@
     post:     { name: 'Post-production',  short: 'Post-prod', abbr: 'POST',  color: '#5B7FA6' },
     draft:    { name: 'Draft submission', short: 'Draft',     abbr: 'DRAFT', color: '#9AA3B2', milestone: true },
     deadline: { name: 'Deadline',         short: 'Deadline',  abbr: 'DUE',   color: '#24323A', milestone: true, solid: true },
-    misc:     { name: 'Misc to-do',       short: 'Misc',      abbr: 'MISC',  color: '#9A6FB0' },
+    misc:     { name: 'No phase',         short: 'No phase',  abbr: '',      color: '#B4BDC2' },
   };
   const PHASE_ORDER = ['pre', 'shoot', 'post', 'draft', 'deadline'];
-  const TYPE_ORDER = [...PHASE_ORDER, 'misc'];
+  const TYPE_ORDER = PHASE_ORDER;
   const DEFAULT_COLORS = Object.fromEntries(TYPE_ORDER.map(t => [t, TYPES[t].color]));
 
   /* ---------- Icons (inline SVG, no emoji) ---------- */
@@ -43,6 +43,9 @@
     pin: sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
     open: sv('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     board: sv('<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>'),
+    exportUp: sv('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>'),
+    close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+    bang: '<svg class="bang" viewBox="0 0 16 16" aria-label="To-do pending"><circle cx="8" cy="8" r="8" fill="#F2A541"/><rect x="6.85" y="3.4" width="2.3" height="5.9" rx="1.15" fill="#fff"/><circle cx="8" cy="11.7" r="1.3" fill="#fff"/></svg>',
     logo: `<svg viewBox="0 0 512 512"><defs><clipPath id="lh"><rect width="512" height="292"/></clipPath></defs><rect width="512" height="512" rx="112" fill="#24323A"/><circle cx="256" cy="292" r="118" fill="#E07A5F" clip-path="url(#lh)"/><rect x="104" y="316" width="304" height="24" rx="12" fill="#FBF7F0"/><rect x="144" y="362" width="224" height="24" rx="12" fill="#FBF7F0" opacity=".7"/><rect x="184" y="408" width="144" height="24" rx="12" fill="#FBF7F0" opacity=".45"/></svg>`,
   };
 
@@ -119,6 +122,7 @@
             job.phases.reduce((m, p) => p.end > m ? p.end : m, job.phases[0].end)];
   }
   function phaseLabel(p) { return p.label ? `${TYPES[p.type].short}: ${p.label}` : TYPES[p.type].name; }
+  const openTodoCount = (job, s) => ((job.days && job.days[s] && job.days[s].todo) || []).filter(i => !i.done).length;
   function hasMisc(job, s) {
     const d = job.days && job.days[s];
     return !!(d && ((d.todo && d.todo.length) || (d.miscNotes && d.miscNotes.length)));
@@ -148,8 +152,8 @@
 
   /* ---------- Sheets (bottom drawers) ---------- */
   const sheetRoot = $('#sheet-root');
-  function sheet(html, mount) {
-    sheetRoot.innerHTML = `<div class="backdrop"></div><div class="sheet" role="dialog"><div class="grab"></div>${html}</div>`;
+  function sheet(html, mount, side) {
+    sheetRoot.innerHTML = `<div class="backdrop"></div><div class="sheet${side ? ' side' : ''}" role="dialog">${side ? '' : '<div class="grab"></div>'}${html}</div>`;
     sheetRoot.classList.add('open');
     sheetRoot.querySelector('.backdrop').onclick = closeSheet;
     const el = sheetRoot.querySelector('.sheet');
@@ -288,30 +292,85 @@
     app.innerHTML = `
       <header class="top"><div class="brand grow"><span class="logo">${ICON.logo}</span><h1>Susun<span>Set</span></h1></div>
         <button class="icon-btn" data-act="menu" aria-label="Menu">${ICON.more}</button></header>
-      <main>${cards || `<div class="empty">${ICON.calendar}<strong>No jobs yet</strong>Tap New job to start planning your first shoot.</div>`}</main>
-      <button class="fab" data-act="new-job">${ICON.plus}<span>New job</span></button>`;
+      <main>${cards || `<div class="empty">${ICON.calendar}<strong>No jobs yet</strong>Tap + to start planning your first shoot, or import a job.</div>`}</main>
+      <div class="fab-wrap" id="fabw">
+        <div class="fab-scrim" data-act="fab"></div>
+        <div class="fab-pills">
+          <button class="pill-btn" data-act="import">${ICON.download}Import job</button>
+          <button class="pill-btn" data-act="new-job">${ICON.plus}New job</button>
+        </div>
+        <button class="fab round" data-act="fab" aria-label="Add">${ICON.plus}</button>
+      </div>`;
+    const fabw = $('#fabw');
     ACT = {
-      'new-job': () => jobEditor(null),
+      fab: () => fabw.classList.toggle('open'),
+      'new-job': () => { fabw.classList.remove('open'); jobEditor(null); },
+      import: () => { fabw.classList.remove('open'); $('#import-file').click(); },
       'menu': homeMenu,
     };
   }
 
   function homeMenu() {
-    sheet(`<h2 class="sh-title">SusunSet</h2><p class="sh-sub">Your jobs are saved on this device. Back them up now and then.</p>
-      <button class="menu-item" id="exp">${ICON.download}Export backup</button>
-      <button class="menu-item" id="imp">${ICON.upload}Import backup</button>`, el => {
-      el.querySelector('#exp').onclick = exportData;
-      el.querySelector('#imp').onclick = () => { closeSheet(); $('#import-file').click(); };
+    sheet(`<h2 class="sh-title">SusunSet</h2><p class="sh-sub">Jobs are saved on this device only. Export to move them to another device, or to keep a backup.</p>
+      <button class="menu-item" id="exp">${ICON.exportUp}Export all jobs</button>
+      <p class="muted small" style="margin:12px 2px 0">To bring a job or backup in, tap + on the home screen, then Import job.</p>`, el => {
+      el.querySelector('#exp').onclick = () => exportSheet('All jobs', `susunset-backup-${today()}.json`,
+        { susunset: 'backup', version: 1, exported: today(), jobs: S.jobs });
     });
   }
-  function exportData() {
-    const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `susunset-backup-${today()}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    closeSheet();
+  const slug = t => (t || 'job').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'job';
+  function exportJob(job) {
+    exportSheet(job.name, `susunset-${slug(job.name)}-${today()}.json`, { susunset: 'job', version: 1, exported: today(), job });
+  }
+  function exportSheet(what, filename, data) {
+    const text = JSON.stringify(data);
+    const file = new File([text], filename, { type: 'application/json' });
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const kb = Math.max(1, Math.round(text.length / 1024));
+    sheet(`<h2 class="sh-title">Export</h2><p class="sh-sub">${esc(what)} · ${kb} KB. Open the file on the other device with Import.</p>
+      ${canShare ? `<button class="btn primary block" id="share">${ICON.open}Share or AirDrop</button>` : ''}
+      <button class="btn ${canShare ? '' : 'primary'} block" id="dl">${ICON.download}Save file</button>`, el => {
+      if (canShare) el.querySelector('#share').onclick = () => navigator.share({ files: [file], title: filename })
+        .then(closeSheet).catch(e => { if (e && e.name !== 'AbortError') toast("Couldn't share. Try Save file."); });
+      el.querySelector('#dl').onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(file); a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        closeSheet();
+      };
+    });
+  }
+  function cleanJob(j) {
+    j.phases = Array.isArray(j.phases) ? j.phases : [];
+    j.ws = j.ws || {}; j.days = j.days || {}; j.board = j.board || [];
+    j.colors = j.colors || {};
+    return j;
+  }
+  function importJobs(jobs, done) {
+    const here = jobs.filter(j => S.jobs.some(x => x.id === j.id));
+    const apply = mode => {
+      jobs.forEach(j => {
+        cleanJob(j);
+        const i = S.jobs.findIndex(x => x.id === j.id);
+        if (i < 0) S.jobs.push(j);
+        else if (mode === 'replace') S.jobs[i] = j;
+        else S.jobs.push({ ...j, id: uid(), name: `${j.name} (copy)` });
+      });
+      save(); closeSheet(); go('/'); route();
+      toast(`Imported ${jobs.length} job${jobs.length > 1 ? 's' : ''}.`);
+    };
+    if (!here.length) { apply('replace'); return; }
+    const names = here.length === 1 ? `"${here[0].name}" is` : `${here.length} of these jobs are`;
+    sheet(`<h2 class="sh-title">Already on this device</h2>
+      <p class="sh-sub">${esc(names)} already here. Update them with the imported version, or keep both?</p>
+      <button class="btn primary block" id="rep">Update with imported version</button>
+      <button class="btn block" id="copy">Keep both</button>
+      <button class="btn ghost block" id="no">Cancel</button>`, el => {
+      el.querySelector('#rep').onclick = () => apply('replace');
+      el.querySelector('#copy').onclick = () => apply('copy');
+      el.querySelector('#no').onclick = closeSheet;
+    });
   }
   $('#import-file').addEventListener('change', e => {
     const file = e.target.files[0];
@@ -320,16 +379,30 @@
     file.text().then(txt => {
       let data;
       try { data = JSON.parse(txt); } catch (err) { data = null; }
-      if (!data || !Array.isArray(data.jobs)) {
-        sheet(`<h2 class="sh-title">Couldn't import</h2><p class="sh-sub">That file isn't a SusunSet backup.</p><button class="btn block" id="ok">OK</button>`, el => el.querySelector('#ok').onclick = closeSheet);
+      const jobs = data && data.susunset === 'job' && data.job ? [data.job]
+        : data && Array.isArray(data.jobs) ? data.jobs : null;
+      if (!jobs || !jobs.every(j => j && j.id && j.name)) {
+        sheet(`<h2 class="sh-title">Couldn't import</h2><p class="sh-sub">That file isn't a SusunSet export.</p><button class="btn block" id="ok">OK</button>`, el => el.querySelector('#ok').onclick = closeSheet);
         return;
       }
-      confirmSheet('Replace all jobs?', `This backup has ${data.jobs.length} job(s). It will replace everything currently in the app.`, 'Replace with backup', () => {
-        S = data; S.ui = S.ui || {}; S.ui.hide = S.ui.hide || {};
-        save(); go('/'); route();
-      });
+      importJobs(jobs);
     });
   });
+
+  /* ---------- Job side menu ---------- */
+  function jobMenu(job) {
+    const n = (job.board || []).length;
+    sheet(`<div class="side-h"><div class="grow"><b>${esc(job.name)}</b>${job.client ? `<small>${esc(job.client)}</small>` : ''}</div>
+        <button class="icon-btn" id="x" aria-label="Close">${ICON.close}</button></div>
+      <button class="menu-item" id="sb">${ICON.board}<span class="grow">Storyboard</span>${n ? `<span class="count">${n}</span>` : ''}</button>
+      <button class="menu-item" id="ed">${ICON.edit}<span class="grow">Edit job</span></button>
+      <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>`, el => {
+      el.querySelector('#x').onclick = closeSheet;
+      el.querySelector('#sb').onclick = () => { closeSheet(); go(`/job/${job.id}/board`); };
+      el.querySelector('#ed').onclick = () => jobEditor(job);
+      el.querySelector('#ex').onclick = () => exportJob(job);
+    }, true);
+  }
 
   /* ---------- Job editor ---------- */
   function jobEditor(job) {
@@ -345,7 +418,9 @@
       <button class="btn ghost small" id="reset" style="padding:10px 0">Reset to default colours</button>
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${isNew ? 'Create job' : 'Save'}</button>
-      ${isNew ? '' : `<button class="btn danger block" id="del">${ICON.trash}Delete job</button>`}`, el => {
+      ${isNew ? '' : `<button class="btn block" id="exj">${ICON.exportUp}Export this job</button>
+        <button class="btn danger block" id="del">${ICON.trash}Delete job</button>`}`, el => {
+      if (!isNew) el.querySelector('#exj').onclick = () => exportJob(job);
       el.querySelectorAll('#kind button').forEach(b => b.onclick = () => {
         draft.kind = b.dataset.k;
         el.querySelectorAll('#kind button').forEach(x => x.classList.toggle('on', x === b));
@@ -409,11 +484,9 @@
         cls += ' ph';
         if (p.type === 'shoot' && box.title) { ab = box.title; cls += ' titled'; }
         else if (TYPES[p.type].milestone && p.label) ab = p.label;
-      } else if (misc) {
-        style = swatchStyle(job, 'misc');
-        cls += ' ph';
       }
-      const dotsIn = (shotOpen ? '<i class="sdot" title="Shotlist incomplete"></i>' : '') + (p && misc ? `<i style="background:${colorOf(job, 'misc')}"></i>` : '');
+      const todo = openTodoCount(job, s) > 0;
+      const dotsIn = (shotOpen ? '<i class="sdot" title="Shotlist incomplete"></i>' : '') + (todo ? ICON.bang : '');
       const dot = dotsIn ? `<span class="dots">${dotsIn}</span>` : '';
       if (s === t) cls += ' today';
       cells.push(`<button class="${cls}" style="${style}" data-act="cell" data-d="${s}">${d}${dot}${ab ? `<span class="ab">${esc(ab)}</span>` : ''}</button>`);
@@ -455,7 +528,7 @@
       cell: el => preview(job, el.dataset.d),
       phase: el => phaseEditor(job, job.phases.find(p => p.id === el.dataset.id)),
       'add-phase': () => phaseEditor(job, null, null),
-      'job-menu': () => jobEditor(job),
+      'job-menu': () => jobMenu(job),
       board: () => go(`/job/${job.id}/board`),
     };
 
@@ -613,18 +686,16 @@
     const p = phaseAt(job, s);
     const todos = listRef(job, `day|${s}|todo`);
     const openTodos = todos.filter(i => !i.done);
-    const miscC = colorOf(job, 'misc');
-    const goMisc = () => { dayTab[p ? p.type : 'none'] = 'misc'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
+    const goMisc = () => { dayTab[p ? p.type : 'none'] = 'notes'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
     if (!p) {
       const misc = hasMisc(job, s);
-      sheet(`${misc ? `<div class="pv-head"><span class="pill" style="${swatchStyle(job, 'misc')}">Misc</span></div>` : ''}
-        <h2 class="sh-title">${fmtLong(s)}</h2>
+      sheet(`<h2 class="sh-title">${fmtLong(s)}</h2>
         ${misc ? (openTodos.length ? `<ul class="pv-list">${openTodos.slice(0, 4).map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>` : '<p class="sh-sub">All to-dos done.</p>')
                : '<p class="sh-sub">Nothing planned for this day.</p>'}
         ${misc ? `<button class="btn primary block" id="misc">Open full day</button>
           <button class="btn block" id="add">${ICON.plus}Add phase</button>`
         : `<button class="btn primary block" id="add">${ICON.plus}Add phase</button>
-          <button class="btn block" id="misc">${ICON.plus}Add misc to-do</button>`}`, el => {
+          <button class="btn block" id="misc">${ICON.plus}Add to-do</button>`}`, el => {
         el.querySelector('#misc').onclick = goMisc;
         el.querySelector('#add').onclick = () => phaseEditor(job, null, s);
       });
@@ -663,8 +734,8 @@
       ${dayTitle ? `<h2 class="sh-title">${esc(dayTitle)}</h2><p class="sh-sub">${fmtLong(s)}</p>` : `<h2 class="sh-title">${fmtLong(s)}</h2>`}
       ${p.label && !T.milestone ? `<p class="sh-sub">${esc(p.label)}</p>` : ''}
       ${body}
-      <button class="pv-misc" id="misc"><i class="dot" style="background:${miscC}"></i>
-        <span>${todos.length ? `Misc · ${openTodos.length} of ${todos.length} to-do${todos.length > 1 ? 's' : ''} open` : 'Add a misc to-do'}</span>${ICON.right}</button>
+      <button class="pv-misc" id="misc">${openTodos.length ? ICON.bang : ICON.check}
+        <span>${todos.length ? (openTodos.length ? `To-do · ${openTodos.length} of ${todos.length} open` : 'To-do · all done') : 'Add a to-do'}</span>${ICON.right}</button>
       <button class="btn primary block" id="open">Open full day</button>
       <button class="btn block" id="edit">${ICON.edit}Edit phase</button>`, el => {
       el.querySelector('#open').onclick = () => { closeSheet(); go(`/job/${job.id}/day/${s}`); };
@@ -760,7 +831,7 @@
     else if (p.type === 'shoot') tabs = [['checklist', 'Checklist'], ['shotlist', 'Shotlist'], ['schedule', 'Schedule'], ['notes', 'Notes']];
     else if (T.milestone) tabs = [['notes', 'Notes']];
     else tabs = [['assets', 'Assets'], ['clients', 'Clients'], ['notes', 'Notes']];
-    tabs.push(['misc', 'Misc']);
+    if (!tabs.some(t => t[0] === 'notes')) tabs.push(['notes', 'Notes']);
     let tab = dayTab[key];
     if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
 
@@ -768,20 +839,21 @@
     const prevD = dates.filter(d => d < s).pop(), nextD = dates.find(d => d > s);
 
     let content = '';
-    if (tab === 'misc') {
-      content = listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Prep tasks for this day.' })
-        + listBlock(`day|${s}|miscNotes`, { title: 'Notes', placeholder: 'Add a note' });
+    const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Things to do or deliver on this day.' });
+    if (tab === 'notes') {
+      const notesPath = !p ? `day|${s}|miscNotes` : p.type === 'shoot' ? `day|${s}|notes` : `ws|${p.id}|notes`;
+      const shared = p && p.type !== 'shoot' && !T.milestone && total > 1
+        ? `<p class="hint">Notes are shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}. To-do is just for this day.</p>` : '';
+      content = shared + listBlock(notesPath, { title: p && T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note' }) + todoBlock();
     } else if (p.type === 'shoot') {
       const base = `day|${s}|`;
       if (tab === 'checklist') content = listBlock(base + 'checklist', { title: 'Checklist', style: 'check', placeholder: 'Add a checklist item', empty: 'Gear, call sheet, permits, batteries…' });
       if (tab === 'shotlist') content = listBlock(base + 'shotlist', { title: 'Shotlist', style: 'num', placeholder: 'Add a shot', empty: 'No shots yet. Add them here, or send frames from the storyboard.' })
         + `<button class="sb-row" data-act="board">${ICON.board}<span class="grow"><b>Storyboard</b><small>Send frames to this shoot day</small></span>${ICON.right}</button>`;
       if (tab === 'schedule') content = schedBlock(base + 'schedule', c);
-      if (tab === 'notes') content = listBlock(base + 'notes', { title: 'Notes', placeholder: 'Add a note' });
     } else {
       const base = `ws|${p.id}|`;
       const shared = !T.milestone && total > 1 ? `<p class="hint">Shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}</p>` : '';
-      if (tab === 'notes') content = shared + listBlock(base + 'notes', { title: T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note' });
       if (tab === 'assets') content = shared + assetsBlock(base + 'assets');
       if (tab === 'clients') content = shared
         + listBlock(base + 'forClient', { title: 'Notes for client', placeholder: 'Add a note for the client' })
@@ -797,7 +869,7 @@
       </header>
       <div class="day-chip"><span class="pill" style="${swatchStyle(job, p ? p.type : 'misc')}">${T.short}${total > 1 ? ` · Day ${n} of ${total}` : ''}</span>${p && p.label && !T.milestone ? `<span>${esc(p.label)}</span>` : ''}</div>
       ${p && p.type === 'shoot' ? `<div class="title-wrap">${ICON.edit}<input id="dtitle" maxlength="60" placeholder="Add a title, e.g. Friendsgiving" value="${esc((job.days && job.days[s] && job.days[s].title) || '')}" enterkeyhint="done"></div>` : ''}
-      ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
+      ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${k === 'notes' && openTodoCount(job, s) ? ICON.bang : ''}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
       ${content}
       ${tab === 'schedule' ? '' : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : 'Tap to strike out · long-press to edit'}</p>`}`;
 
@@ -945,9 +1017,8 @@
   }
   function boardRow(job) {
     normalizeBoard(job);
-    const b = job.board || [];
-    const un = b.filter(f => !f.day).length;
-    return `<button class="sb-row top-gap" data-act="board">${ICON.board}<span class="grow"><b>Storyboard</b><small>${b.length ? `${b.length} frame${b.length > 1 ? 's' : ''}${un ? ` · ${un} not on a shoot day` : ' · all assigned'}` : 'Build your shots, then send them to shoot days'}</small></span>${ICON.right}</button>`;
+    const n = (job.board || []).length;
+    return `<div class="sb-pill-wrap"><button class="sb-pill" data-act="board">${ICON.board}Storyboard${n ? `<span class="count">${n}</span>` : ''}</button></div>`;
   }
 
   function renderBoard(job) {
