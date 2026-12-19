@@ -5,7 +5,7 @@
   /* ---------- Phase types ---------- */
   const TYPES = {
     pre:      { name: 'Pre-production',   short: 'Pre-prod',  abbr: 'PRE',   color: '#6A9E5B' },
-    shoot:    { name: 'Shoot day',        short: 'Shoot',     abbr: 'SHOOT', color: '#D9695F' },
+    shoot:    { name: 'Shoot day',        short: 'Shoot',     abbr: 'SHOOT', color: '#B5443A' },
     post:     { name: 'Post-production',  short: 'Post-prod', abbr: 'POST',  color: '#5B7FA6' },
     draft:    { name: 'Draft submission', short: 'Draft',     abbr: 'DRAFT', color: '#9AA3B2', milestone: true },
     deadline: { name: 'Deadline',         short: 'Deadline',  abbr: 'DUE',   color: '#24323A', milestone: true, solid: true },
@@ -48,6 +48,18 @@
     exportUp: sv('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>'),
     tag: sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/>'),
     flag: sv('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
+    bangBold: '<svg class="bb" viewBox="0 0 6 16" aria-hidden="true"><rect x="0.6" y="0" width="4.8" height="10.4" rx="2.4" fill="currentColor"/><circle cx="3" cy="13.6" r="2.4" fill="currentColor"/></svg>',
+    flagSolid: '<svg class="fl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5" fill="currentColor"/></svg>',
+    users: sv('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>'),
+    box: sv('<path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/>'),
+    phone: sv('<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>'),
+    mail: sv('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
+    checkSm: '<svg class="fl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+    info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="0.6" fill="currentColor"/>'),
+    clock: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    notepad: sv('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7M9 19h4"/>'),
+    person: sv('<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
+    yearcal: sv('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2.5v3M16 2.5v3"/><path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2"/>'),
     close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
     bang: '<svg class="bang" viewBox="0 0 16 16" aria-label="To-do pending"><circle cx="8" cy="8" r="8" fill="#F2A541"/><rect x="6.85" y="3.4" width="2.3" height="5.9" rx="1.15" fill="#fff"/><circle cx="8" cy="11.7" r="1.3" fill="#fff"/></svg>',
     logo: `<svg viewBox="0 0 512 512"><defs><clipPath id="lh"><rect width="512" height="292"/></clipPath></defs><rect width="512" height="512" rx="112" fill="#24323A"/><circle cx="256" cy="292" r="118" fill="#E07A5F" clip-path="url(#lh)"/><rect x="104" y="316" width="304" height="24" rx="12" fill="#FBF7F0"/><rect x="144" y="362" width="224" height="24" rx="12" fill="#FBF7F0" opacity=".7"/><rect x="184" y="408" width="144" height="24" rx="12" fill="#FBF7F0" opacity=".45"/></svg>`,
@@ -68,6 +80,7 @@
   S.jobs.forEach(j => (j.phases || []).forEach(p => {
     if (p.type === 'draft') { p.type = 'deadline'; if (!p.label) p.label = 'Draft'; }
   }));
+  S.jobs.forEach(j => { if (j.colors && (j.colors.shoot || '').toUpperCase() === '#D9695F') j.colors.shoot = '#B5443A'; });
   const OLD_DEFAULTS = { pre: '#2E9E5B', shoot: '#D64541', post: '#2F6FD6', draft: '#8A94A6', deadline: '#111111' };
   S.jobs.forEach(j => j.colors && Object.keys(OLD_DEFAULTS).forEach(t => {
     if ((j.colors[t] || '').toUpperCase() === OLD_DEFAULTS[t]) j.colors[t] = TYPES[t].color;
@@ -104,6 +117,20 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const fmtShort = s => parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const fmtDay = s => parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const fmtDot = s => `${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} · ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  const gearMissing = job => ((job.ws && job.ws.job && job.ws.job.gear) || []).some(i => !i.got);
+  // job bar: pinned on every job page, with the year view, storyboards, job folder and menu
+  function jobBar(job, here, backAct = 'back') {
+    const on = k => here === k ? 'on' : '';
+    return `<header class="top jobbar">
+        <button class="icon-btn" data-act="${backAct}" aria-label="Back">${ICON.back}</button>
+        <div class="grow jb-name" data-act="jb-cal"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>
+        <button class="icon-btn hsc" data-act="jb-year" aria-label="Year overview">${ICON.yearcal}</button>
+        <button class="icon-btn hsc ${on('board')}" data-act="jb-board" aria-label="Storyboards">${ICON.board}</button>
+        <button class="icon-btn hsc ${on('folder')}" data-act="jb-folder" aria-label="Job folder">${ICON.folder2}${gearMissing(job) ? `<span class="hbang">${ICON.bang}</span>` : ''}</button>
+        <button class="icon-btn" data-act="jb-menu" aria-label="Job options">${ICON.more}</button>
+      </header>`;
+  }
   const fmtLong = s => parse(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const fmtRange = (a, b) => a === b ? fmtDay(a) : `${fmtShort(a)} – ${fmtShort(b)}`;
 
@@ -147,8 +174,7 @@
   function tagsOn(job, s, p) {
     p = p === undefined ? phaseAt(job, s) : p;
     if (!p || !p.tags) return [];
-    return p.tags.filter(t => { const [a, b] = tagSpan(p, t); return a <= s && s <= b; })
-      .sort((x, y) => tagSpan(p, x)[0].localeCompare(tagSpan(p, y)[0]) || x.name.localeCompare(y.name));
+    return p.tags.filter(t => { const [a, b] = tagSpan(p, t); return a <= s && s <= b; });
   }
   // what a calendar square says: a deadline's label, then the day's tags
   function labelsOf(job, s, p) {
@@ -210,6 +236,28 @@
 
   /* ---------- Sheets (bottom drawers) ---------- */
   const sheetRoot = $('#sheet-root');
+  // separators: " · " and " • " anywhere on screen become one bold, centred bullet
+  const SEP = / [·•] /;
+  function dotify(root) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => {
+      const p = n.parentNode;
+      if (!p || /^(TEXTAREA|SCRIPT|STYLE|OPTION|INPUT)$/.test(p.nodeName) || (p.classList && p.classList.contains('dsep'))) return NodeFilter.FILTER_REJECT;
+      return SEP.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+    } });
+    const hits = []; let n; while ((n = w.nextNode())) hits.push(n);
+    hits.forEach(t => {
+      const frag = document.createDocumentFragment();
+      t.nodeValue.split(SEP).forEach((part, i) => {
+        if (i) { const sp = document.createElement('span'); sp.className = 'dsep'; sp.textContent = '•'; frag.appendChild(sp); }
+        if (part) frag.appendChild(document.createTextNode(part));
+      });
+      t.parentNode.replaceChild(frag, t);
+    });
+  }
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(nd => {
+    if (nd.nodeType === 1) dotify(nd); else if (nd.nodeType === 3 && nd.parentNode && SEP.test(nd.nodeValue)) dotify(nd.parentNode);
+  }))).observe(document.body, { childList: true, subtree: true });
+
   function sheet(html, mount, side) {
     sheetRoot.innerHTML = `<div class="backdrop"></div><div class="sheet${side ? ' side' : ''}" role="dialog">${side ? '' : '<div class="grab"></div>'}${html}</div>`;
     sheetRoot.classList.add('open');
@@ -240,13 +288,13 @@
   function route() {
     closeSheet();
     const parts = (location.hash.slice(1) || '/').split('/').filter(Boolean);
-    CUR.job = CUR.date = CUR.phase = CUR.tag = null; CUR.noTag = false;
+    CUR.job = CUR.date = CUR.phase = CUR.tag = null; CUR.noTag = false; CUR.folder = false;
     if (parts[0] === 'job') {
       const job = getJob(parts[1]);
       if (!job) { go('/'); return; }
       CUR.job = job;
       if (parts[2] === 'day' && parts[3]) { CUR.date = parts[3]; renderDay(job, parts[3]); }
-      else if (parts[2] === 'board') renderBoard(job);
+      else if (parts[2] === 'board') { if (parts[3]) renderBoard(job, parts[3]); else renderBoards(job); }
       else if (parts[2] === 'assets') renderJobAssets(job);
       else renderJob(job);
     } else renderHome();
@@ -270,6 +318,16 @@
   });
   // actions shared by every screen that shows lists or asset cards
   const COMMON = {
+    'jb-year': () => yearSheet(CUR.job, +(viewMonth[CUR.job.id] || (CUR.date || today()).slice(0, 7)).slice(0, 4)),
+    'jb-cal': () => { if (location.hash !== `#/job/${CUR.job.id}`) go(`/job/${CUR.job.id}`); },
+    'jb-board': () => go(`/job/${CUR.job.id}/board`),
+    'jb-folder': () => go(`/job/${CUR.job.id}/assets`),
+    'jb-menu': () => jobMenu(CUR.job),
+    'shot-info': (t, e) => {
+      e.stopPropagation();
+      const b = boardsOf(CUR.job).find(x => x.frames.some(f => f.id === t.dataset.id));
+      if (b) frameCard(CUR.job, b, b.frames.find(f => f.id === t.dataset.id));
+    },
     'item-del': (t, e) => {
       e.preventDefault(); e.stopPropagation();
       const arr = listRef(CUR.job, t.dataset.path), i = arr.findIndex(x => x.id === t.dataset.id);
@@ -282,13 +340,14 @@
   };
   app.addEventListener('submit', e => {
     const f = e.target.closest('form.add-row');
-    if (!f) return;
+    if (!f || !f.dataset.path) return;
     e.preventDefault();
     const inp = f.querySelector('input');
     const v = inp.value.trim();
     if (!v || !CUR.job) return;
     const it = { id: uid(), text: v, done: false };
-    if (CUR.tag && !f.dataset.path.startsWith('ws|job|')) it.tag = CUR.tag;
+    if (CUR.ckTag && f.dataset.path.endsWith('|checklist')) it.ctag = CUR.ckTag;
+    if (CUR.tag && canTag(f.dataset.path)) it.tag = CUR.tag;
     listRef(CUR.job, f.dataset.path).push(it);
     save();
     rerender(f.dataset.path);
@@ -321,7 +380,9 @@
     if (k === 'item') editItem(t.dataset.path, t.dataset.id);
     else if (k === 'asset') assetSheet(t.dataset.path, t.dataset.id);
     else if (k === 'job') jobMenu(getJob(t.dataset.id));
-    else if (k === 'tag' && CUR.phase) tagSheet(CUR.job, CUR.phase, CUR.date, CUR.phase.tags.find(x => x.id === t.dataset.id));
+    else if (k === 'ftag' && CUR.job) folderTagSheet(CUR.job, CUR.folderKind, folderTagsFor(CUR.job, CUR.folderKind).find(x => x.id === t.dataset.id));
+    else if (k === 'day' && CUR.job) dayQuick(CUR.job, t.dataset.d);
+    else if (k === 'tag' && CUR.phase) tagActions(CUR.job, CUR.phase, CUR.date, CUR.phase.tags.find(x => x.id === t.dataset.id));
   }
 
   /* =========================================================
@@ -468,28 +529,507 @@
   });
 
   /* ---------- Job assets (whole job: contracts, briefs…) ---------- */
+  const folderTab = {}, folderTag = {};
+  const FOLDER_TABS = [['assets', 'Assets'], ['gear', 'Gear'], ['contacts', 'Contacts']];
+  const daysText = d => !d || !d.length ? '' : d.length === 1 ? fmtShort(d[0]) : `${d.length} days`;
+  // each folder tab keeps its own tags
+  const FIXED_TAGS = [['cast', 'Cast'], ['extras', 'Extras'], ['client', 'Client']];
+  function folderTagsFor(job, kind) {
+    if (!job.folderTags || Array.isArray(job.folderTags)) {
+      const old = Array.isArray(job.folderTags) ? job.folderTags : [];
+      job.folderTags = { assets: old.map(t => ({ ...t })), gear: old.map(t => ({ ...t })), contacts: old.map(t => ({ ...t })) };
+    }
+    const arr = (job.folderTags[kind] ||= []);
+    if (kind === 'contacts') {
+      FIXED_TAGS.slice().reverse().forEach(([id, name]) => {
+        if (arr.some(t => t.id === id)) { const t = arr.find(x => x.id === id); arr.splice(arr.indexOf(t), 1); arr.unshift(t); return; }
+        const ex = arr.find(t => t.name.toLowerCase() === name.toLowerCase());
+        if (ex) {
+          const old = ex.id;
+          (job.ws && job.ws.job && job.ws.job.contacts || []).forEach(c => {
+            if (c.tag === old) c.tag = id;
+            if (c.tags) c.tags = c.tags.map(x => x === old ? id : x);
+          });
+          ex.id = id; ex.name = name; ex.fixed = true;
+          arr.splice(arr.indexOf(ex), 1); arr.unshift(ex);
+        } else arr.unshift({ id, name, fixed: true });
+      });
+    }
+    return arr;
+  }
+  const isCast = it => tagIds(it).includes('cast');
+  const isExtra = it => tagIds(it).includes('extras');
+  const tagIds = it => it.tags ? it.tags : it.tag ? [it.tag] : [];
+  const dlLight = job => mix(colorOf(job, 'deadline'), '#ffffff', 0.32);
+  const initials = n => esc((n || '?').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase());
+
   function renderJobAssets(job) {
+    CUR.folder = true;
+    const tab = folderTab[job.id] || 'assets';
+    CUR.folderKind = tab;
+    const tags = folderTagsFor(job, tab), key = `${job.id}|${tab}`;
+    if (folderTag[key] && !tags.some(t => t.id === folderTag[key])) folderTag[key] = null;
+    CUR.tag = folderTag[key] || null;
+    const shootC = colorOf(job, 'shoot');
+    const row = (path, it, kind) => {
+      const icon = kind === 'contacts' ? `<span class="av">${initials(it.name)}</span>`
+        : `<button class="av box gearchk ${it.got ? 'got' : ''}" data-act="gear-got" data-id="${it.id}" aria-label="${it.got ? 'Obtained' : 'Mark as obtained'}">${ICON.box}<i class="gb">✔︎</i></button>`;
+      const sub = kind === 'contacts' ? [it.phone, it.email].filter(Boolean).map(esc).join(' · ') : [it.qty ? `× ${esc(it.qty)}` : '', esc(it.note || '')].filter(Boolean).join(' · ');
+      return `<li class="frow2" data-act="f-card" data-kind="${kind}" data-id="${it.id}">${icon}
+        <span class="fb"><span class="ft">${esc(it.name)}</span>${sub ? `<span class="fn">${sub}</span>` : ''}</span>
+        ${itemActs(path, it, calBtn(job, (it.days || []).length, 'f-days', kind, it.id) + `<button class="ibtn" data-act="f-edit" data-kind="${kind}" data-id="${it.id}" aria-label="Edit">${ICON.edit}</button>`)}</li>`;
+    };
+    const listFor = kind => {
+      const path = `ws|job|${kind}`, all = listRef(job, path);
+      const arr = CUR.tag ? all.filter(i => tagIds(i).includes(CUR.tag)) : all;
+      const label = kind === 'contacts' ? 'contact' : 'gear item';
+      const got = kind === 'gear' ? all.filter(i => i.got).length : 0;
+      const gotBar = kind === 'gear' && all.length ? `<div class="gotbar"><span class="muted small">Tap a box icon when it's sorted</span><span class="gotn">${got === all.length ? `<i class="gb on">✔︎</i>` : ''}<b>${got}</b> / ${all.length}</span></div>` : '';
+      return `${gotBar}${arr.length ? `<ul class="frows">${arr.map(i => row(path, i, kind)).join('')}</ul>` : `<p class="muted small" style="margin:14px 16px">No ${kind === 'contacts' ? 'contacts' : 'gear'} yet${CUR.tag ? ' with this tag' : ''}.</p>`}
+        <button class="btn add-phase" data-act="f-add" data-kind="${kind}" style="margin-top:4px">${ICON.plus}Add ${label}</button>`;
+    };
+    const hints = {
+      assets: 'Links for the whole job: contracts, campaign briefs, quotes, brand guidelines.',
+      gear: 'Physical things for the shoot: props, lighting, wardrobe, set dressing.',
+      contacts: 'Cast, crew and client contacts.',
+    };
+    const examples = { assets: 'Contracts', gear: 'Lighting', contacts: 'Cast' };
     app.innerHTML = `
-      <header class="top">
-        <button class="icon-btn" data-act="back" aria-label="Back to calendar">${ICON.back}</button>
-        <div class="grow"><h2>Job assets</h2><div class="sub">${esc(job.name)}</div></div>
-      </header>
-      <p class="hint" style="margin-top:14px">For things that apply to the whole job: contracts, campaign briefs, quotes, brand guidelines.</p>
-      ${assetsBlock('ws|job|assets')}
-      <p class="lp-hint">Tap a card to open · long-press to edit</p>`;
+      ${jobBar(job, 'folder')}
+      <div class="subbar"><h3>Job folder</h3></div>
+      <div class="tabs" style="margin-top:14px">${FOLDER_TABS.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="ftab" data-k="${k}">${l}${k === 'gear' && gearMissing(job) ? ICON.bang : ''}</button>`).join('')}</div>
+      <div class="tagbar" style="margin:0 0 10px">
+        ${tags.length ? `<button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="ftag" data-id="">All</button>` : ''}
+        ${tags.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="ftag" data-id="${t.id}" data-long="ftag">${esc(t.name)}</button>`).join('')}
+        <button class="tchip add" data-act="ftag-add">${ICON.plus}${tags.length ? 'Tag' : `Tag, e.g. ${examples[tab]}`}</button>
+      </div>
+      <p class="hint">${hints[tab]}</p>
+      ${tab === 'assets' ? assetsBlock('ws|job|assets') : listFor(tab)}
+      <p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : 'Tap to edit · long-press a tag to rename it'}</p>`;
     ACT = {
       back: () => go(`/job/${job.id}`),
       'asset-add': el => assetSheet(el.dataset.path, null),
+      'asset-card': el => itemCard(job, 'assets', listRef(job, 'ws|job|assets').find(i => i.id === el.dataset.id)),
+      ftab: el => { folderTab[job.id] = el.dataset.k; rerender(); },
+      ftag: el => { folderTag[key] = el.dataset.id || null; rerender(); },
+      'ftag-add': () => folderTagSheet(job, tab, null),
+      'f-add': el => folderItemSheet(job, el.dataset.kind, null),
+      'f-edit': (el, e) => { e && e.stopPropagation(); folderItemSheet(job, el.dataset.kind, listRef(job, `ws|job|${el.dataset.kind}`).find(i => i.id === el.dataset.id)); },
+      'gear-got': (el, e) => { e.stopPropagation(); const it = listRef(job, 'ws|job|gear').find(i => i.id === el.dataset.id); if (it) { it.got = !it.got; save(); rerender(); } },
+      'f-card': el => itemCard(job, el.dataset.kind, listRef(job, `ws|job|${el.dataset.kind}`).find(i => i.id === el.dataset.id)),
+      'show-days': (el, e) => { e.stopPropagation(); daysSheet(job, listRef(job, `ws|job|${el.dataset.kind}`).find(i => i.id === el.dataset.id), el.dataset.kind); },
+      'f-days': (el, e) => {
+        e.preventDefault(); e.stopPropagation();
+        const k = el.dataset.kind, it = listRef(job, `ws|job|${k}`).find(i => i.id === el.dataset.id);
+        if (it && (it.days || []).length) daysSheet(job, it, k); else daysEditSheet(job, k, it);
+      },
     };
+  }
+
+  function folderTagSheet(job, kind, tag, onCreate) {
+    const tags = folderTagsFor(job, kind);
+    if (tag && tag.fixed) {
+      sheet(`<h2 class="sh-title">${esc(tag.name)}</h2><p class="sh-sub">${esc(tag.name)} is built in, so it can't be renamed or deleted.${tag.id !== 'client' ? ' They get their own schedule on their card, and can be added to time blocks.' : ''}</p><button class="btn block" id="ok">OK</button>`, el => el.querySelector('#ok').onclick = closeSheet);
+      return;
+    }
+    const what = { assets: 'assets', gear: 'gear', contacts: 'contacts' }[kind];
+    sheet(`<h2 class="sh-title">${tag ? 'Edit tag' : 'New tag'}</h2>
+      <p class="sh-sub">Tags for your ${what} only.</p>
+      <input id="tv" maxlength="40" placeholder="${kind === 'contacts' ? 'e.g. Cast, Crew, Client' : kind === 'gear' ? 'e.g. Lighting, Props, Wardrobe' : 'e.g. Contracts, Briefs'}" value="${esc(tag ? tag.name : '')}">
+      <div class="err" id="err"></div>
+      <button class="btn primary block" id="sv">${tag ? 'Save' : 'Add tag'}</button>
+      ${tag ? `<button class="btn danger block" id="del">${ICON.trash}Delete tag</button>` : ''}`, el => {
+      const tv = el.querySelector('#tv');
+      el.querySelector('#sv').onclick = () => {
+        const name = tv.value.trim();
+        if (!name) { el.querySelector('#err').textContent = 'Give the tag a name.'; return; }
+        if (tag) tag.name = name;
+        else { const t = { id: uid(), name }; tags.push(t); if (onCreate) onCreate(t); else folderTag[`${job.id}|${kind}`] = t.id; }
+        save(); closeSheet(); rerender();
+      };
+      tv.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#sv').click(); });
+      if (tag) el.querySelector('#del').onclick = () => {
+        const list = listRef(job, `ws|job|${kind}`);
+        const n = list.filter(i => tagIds(i).includes(tag.id)).length;
+        const done = () => { job.folderTags[kind] = tags.filter(t => t !== tag); save(); closeSheet(); rerender(); };
+        sheet(`<h2 class="sh-title">Delete "${esc(tag.name)}"?</h2>
+          <p class="sh-sub">${n ? `${n} item${n > 1 ? 's are' : ' is'} tagged with it.` : 'Nothing is tagged with it yet.'}</p>
+          <button class="btn danger block" id="only">${ICON.tag}Delete tag only${n ? ', keep items' : ''}</button>
+          ${n ? `<button class="btn danger block" id="all">${ICON.trash}Delete tag and its ${n} item${n > 1 ? 's' : ''}</button>` : ''}
+          <button class="btn ghost block" id="no">Cancel</button>`, e2 => {
+          e2.querySelector('#only').onclick = () => { list.forEach(i => { if (i.tag === tag.id) delete i.tag; if (i.tags) i.tags = i.tags.filter(x => x !== tag.id); }); done(); };
+          if (n) e2.querySelector('#all').onclick = () => { for (let i = list.length - 1; i >= 0; i--) if (tagIds(list[i]).includes(tag.id)) list.splice(i, 1); done(); };
+          e2.querySelector('#no').onclick = closeSheet;
+        });
+      };
+      setTimeout(() => tv.focus(), 250);
+    });
+  }
+  function folderItemTagSheet(path, id) {
+    const job = CUR.job, kind = path.split('|')[2], it = listRef(job, path).find(x => x.id === id);
+    if (!it) return;
+    const tags = folderTagsFor(job, kind), multi = kind === 'contacts';
+    let editing = false;
+    const chips = () => tags.map(t => {
+      const on = tagIds(it).includes(t.id), ed = editing && !t.fixed;
+      return `<button type="button" class="chip ${on && !editing ? 'on' : ''} ${ed ? 'editing' : ''} ${editing && t.fixed ? 'fixedt' : ''}" data-t="${t.id}">${ed ? ICON.edit : ''}${esc(t.name)}</button>`;
+    }).join('') + (editing ? '' : `<button type="button" class="chip add-chip" id="nt">${ICON.plus}Tag</button>`);
+    sheet(`<h2 class="sh-title">Tags</h2><p class="sh-sub">${esc(it.text || it.name || '')}${multi ? ' · pick as many as you like' : ''}</p>
+      <div class="chips" id="tc"></div>
+      <p class="muted small" id="eh" style="display:none;margin:8px 2px 0">Tap a tag to rename or delete it.</p>
+      <div class="row-btns"><button class="btn" id="ed">${ICON.edit}Edit tags</button><button class="btn primary" id="dn">Done</button></div>`, el => {
+      const paint = () => {
+        el.querySelector('#tc').innerHTML = chips();
+        el.querySelector('#eh').style.display = editing ? '' : 'none';
+        el.querySelector('#ed').innerHTML = editing ? 'Stop editing' : `${ICON.edit}Edit tags`;
+        el.querySelectorAll('#tc [data-t]').forEach(b => b.onclick = () => {
+          const t = tags.find(x => x.id === b.dataset.t);
+          if (editing) { folderTagSheet(job, kind, t); return; }
+          const cur = tagIds(it);
+          if (multi) { delete it.tag; it.tags = cur.includes(t.id) ? cur.filter(x => x !== t.id) : [...cur, t.id]; }
+          else if (it.tag === t.id) delete it.tag; else it.tag = t.id;
+          save(); paint();
+        });
+        const nt = el.querySelector('#nt');
+        if (nt) nt.onclick = () => folderTagSheet(job, kind, null, t => { if (multi) { delete it.tag; it.tags = [...tagIds(it), t.id]; } else it.tag = t.id; });
+      };
+      paint();
+      el.querySelector('#ed').onclick = () => { editing = !editing; paint(); };
+      el.querySelector('#dn').onclick = () => { closeSheet(); rerender(); };
+    });
+    sheetRoot.querySelector('.backdrop').onclick = () => { closeSheet(); rerender(); };
+  }
+
+  // read-only card for a contact or gear item; pencil opens the editor
+  function itemCard(job, kind, it) {
+    if (!it) return;
+    const isC = kind === 'contacts', isA = kind === 'assets', shootC = colorOf(job, 'shoot');
+    const names = tagIds(it).map(id => curTagNameFolder(job, kind, id)).filter(Boolean);
+    sheet(`<div class="card-h">${isC ? `<span class="av lg">${initials(it.name)}</span>` : `<span class="av lg box">${isA ? assetIcon(it.url || '') : ICON.box}</span>`}
+        <h2 class="sh-title">${esc(it.name)}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit">${ICON.edit}</button></div>
+      ${names.length ? `<div class="pv-tags">${names.map(n => `<span class="tchip static">${esc(n)}</span>`).join('')}</div>` : ''}
+      ${isC ? `${it.phone ? `<p class="card-line">${ICON.phone}${esc(it.phone)}</p>` : ''}${it.email ? `<p class="card-line">${ICON.mail}${esc(it.email)}</p>` : ''}
+        ${it.phone || it.email ? `<div class="row-btns">${it.phone ? `<a class="btn" href="tel:${esc(it.phone)}">${ICON.phone}Call</a>` : ''}${it.email ? `<a class="btn" href="mailto:${esc(it.email)}">${ICON.mail}Email</a>` : ''}</div>` : ''}`
+        : isA ? `${it.url ? `<p class="card-line">${ICON.link}${esc(domainOf(it.url))}</p><a class="btn block" href="${esc(it.url)}" target="_blank" rel="noopener">${ICON.open}Open link</a>` : ''}`
+        : `${it.qty ? `<p class="card-line">${ICON.box}Quantity: <b>${esc(it.qty)}</b></p>` : ''}`}
+      ${it.note ? `<p class="card-note">${esc(it.note)}</p>` : ''}
+      ${isC && isCast(it) && (it.days || []).length ? `<label class="f">Schedule</label><div class="cast-sched">${[...it.days].sort().map(d => {
+        const blocks = listRef(job, `day|${d}|schedule`).filter(b => (b.items || []).includes(`contacts:${it.id}`)).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+        return `<div class="cs-day"><button class="cs-date" data-sched="${d}">${esc(dayNameShort(job, d))}${ICON.right}</button>${blocks.length ? blocks.map(b => `<div class="cs-blk">${ICON.clock}<b>${b.start || ''}${b.end ? `–${b.end}` : ''}</b> ${esc(b.title || '')}</div>`).join('') : '<div class="cs-blk muted">No time blocks yet</div>'}</div>`;
+      }).join('')}</div>` : ''}
+      ${(it.days || []).length ? `<button class="fd daysbtn lg" id="dd" style="background:${tint(shootC)};color:${deep(shootC)}">${ICON.calendar}<span>On the calendar</span></button><div id="ddl" style="display:none"></div>` : '<p class="muted small" style="margin-top:12px">Not on the calendar yet.</p>'}`, el => {
+      el.querySelector('#ed').onclick = () => isA ? assetSheet('ws|job|assets', it.id) : folderItemSheet(job, kind, it);
+      el.querySelectorAll('[data-sched]').forEach(x => x.onclick = () => { const d = x.dataset.sched, p = phaseAt(job, d); dayTab[p ? p.type : 'none'] = 'schedule'; closeSheet(); go(`/job/${job.id}/day/${d}`); });
+      const dd = el.querySelector('#dd');
+      if (dd) dd.onclick = () => { const l = el.querySelector('#ddl'); l.innerHTML = daysList(job, it); l.style.display = l.style.display === 'none' ? '' : 'none'; bindDaysList(l); };
+    });
+  }
+  const daysList = (job, it) => `<div class="tlist">${[...(it.days || [])].sort().map(d => `<div class="trow"><button class="tpick" data-go="${d}"><span class="tk">${ICON.calendar}</span><span class="grow">${esc(dayNameShort(job, d))}</span>${ICON.right}</button></div>`).join('')}</div>`;
+  const bindDaysList = box => box.querySelectorAll('[data-go]:not(.pst)').forEach(b => b.onclick = () => { closeSheet(); go(`/job/${CUR.job.id}/day/${b.dataset.go}`); });
+  function daysSheet(job, it, kind) {
+    if (!it) return;
+    sheet(`<h2 class="sh-title">${esc(it.name)}</h2><p class="sh-sub">On these days</p>${daysList(job, it)}
+      ${kind ? `<button class="btn block" id="ed">${ICON.calendar}Edit days</button>` : ''}`, el => {
+      bindDaysList(el);
+      if (kind) el.querySelector('#ed').onclick = () => daysEditSheet(job, kind, it);
+    });
+  }
+
+  // simple contact / gear form: name, tag, details, notes, optional days
+  function folderItemSheet(job, kind, item, opts = {}) {
+    const isC = kind === 'contacts', path = `ws|job|${kind}`;
+    const tags = folderTagsFor(job, kind);
+    let days = [...((item && item.days) || opts.days || [])];
+    let tg = item ? item.tag || null : (CUR.tag || null);
+    let tgs = item ? [...tagIds(item)] : (CUR.tag ? [CUR.tag] : []);
+    const isOn = id => isC ? tgs.includes(id) : tg === id;
+    const shootC = colorOf(job, 'shoot');
+    const tagChips = () => tags.map(t => `<button type="button" class="chip ${isOn(t.id) ? 'on' : ''}" data-t="${t.id}">${esc(t.name)}</button>`).join('')
+      + `<button type="button" class="chip add-chip" id="newtag">${ICON.plus}Tag</button>`;
+    const dayChips = () => [...days].sort().map(d => `<span class="tchip static">${esc(fmtDay(d))}</span>`).join('');
+    sheet(`<h2 class="sh-title">${item ? 'Edit' : 'New'} ${isC ? 'contact' : 'gear item'}</h2>
+      <label class="f">${isC ? 'Name' : 'Item'}</label><input id="nm" placeholder="${isC ? 'e.g. Athira' : 'e.g. Aputure 300D, vintage teapot'}" value="${esc(item ? item.name : '')}">
+      <div class="chips" id="tagrow" style="margin-top:10px">${tagChips()}</div>
+      <div class="add-row" id="tagnew" style="display:none;margin-top:8px"><input placeholder="${isC ? 'New tag, e.g. Cast, Crew' : 'New tag, e.g. Lighting, Props'}" maxlength="40" enterkeyhint="done"><button type="button" aria-label="Add tag">${ICON.plus}</button></div>
+      ${isC ? `<label class="f">Contact</label>
+        <div class="two" style="margin-top:0"><input id="ph" type="tel" inputmode="tel" placeholder="Phone" value="${esc(item ? item.phone || '' : '')}"><input id="em" type="email" inputmode="email" placeholder="Email" value="${esc(item ? item.email || '' : '')}"></div>`
+        : `<label class="f">Quantity</label><input id="qt" inputmode="numeric" placeholder="e.g. 2" value="${esc(item ? item.qty || '' : '')}">`}
+      <label class="f">Notes</label><textarea id="nt" rows="2" placeholder="${isC ? 'Agency, dietary needs, call time…' : 'Supplier, who brings it, return date…'}">${esc(item ? item.note || '' : '')}</textarea>
+      <div class="pv-tags" id="dchips" style="margin-top:12px">${dayChips()}</div>
+      <button type="button" class="btn block" id="cal">${ICON.calendar}${days.length ? 'Edit days' : 'Add to calendar'}</button>
+      <div class="mini" id="fdm" style="display:none"></div>
+      ${item && isC && (item.phone || item.email) ? `<div class="row-btns">${item.phone ? `<a class="btn" href="tel:${esc(item.phone)}">${ICON.phone}Call</a>` : ''}${item.email ? `<a class="btn" href="mailto:${esc(item.email)}">${ICON.mail}Email</a>` : ''}</div>` : ''}
+      <div class="err" id="err"></div>
+      <button class="btn primary block" id="sv">${item ? 'Save' : 'Add'}</button>
+      ${item ? `<button class="btn danger block" id="del">${ICON.trash}Delete</button>` : ''}`, el => {
+      // tags: pick one, or make a new one right here
+      const bindTags = () => {
+        el.querySelectorAll('#tagrow [data-t]').forEach(c => c.onclick = () => {
+          const id = c.dataset.t;
+          if (isC) tgs = tgs.includes(id) ? tgs.filter(x => x !== id) : [...tgs, id]; else tg = tg === id ? null : id;
+          el.querySelector('#tagrow').innerHTML = tagChips(); bindTags();
+        });
+        el.querySelector('#newtag').onclick = () => { const nt = el.querySelector('#tagnew'); nt.style.display = ''; nt.querySelector('input').focus(); };
+      };
+      bindTags();
+      const nt = el.querySelector('#tagnew'), ntIn = nt.querySelector('input');
+      const addTag = () => {
+        const v = ntIn.value.trim(); if (!v) return;
+        const t = { id: uid(), name: v }; tags.push(t); if (isC) tgs.push(t.id); else tg = t.id; save();
+        ntIn.value = ''; nt.style.display = 'none';
+        el.querySelector('#tagrow').innerHTML = tagChips(); bindTags();
+      };
+      nt.querySelector('button').onclick = addTag;
+      ntIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } });
+      // days: calendar stays hidden until asked for
+      const box = el.querySelector('#fdm');
+      let mc = null;
+      el.querySelector('#cal').onclick = () => {
+        const open = box.style.display === 'none';
+        box.style.display = open ? '' : 'none';
+        if (open && !mc) mc = mountMini(box, {
+          job, ym: (days[0] || jobSpan(job)?.[0] || today()).slice(0, 7),
+          color: () => shootC, range: () => [null, null],
+          sel: d => days.includes(d),
+          disabled: isC ? null : d => !isShootDay(job, d) && !days.includes(d), disabledMsg: 'Gear can only go on shoot days.',
+          hint: () => isC ? 'Tap the days they’re on. Tap again to remove.' : 'Shoot days only. It goes on that day’s checklist.',
+          pick: d => { days = days.includes(d) ? days.filter(x => x !== d) : [...days, d]; el.querySelector('#dchips').innerHTML = dayChips(); },
+        });
+      };
+      el.querySelector('#sv').onclick = () => {
+        const name = el.querySelector('#nm').value.trim();
+        if (!name) { el.querySelector('#err').textContent = isC ? 'Add a name.' : 'Name the item.'; return; }
+        const rec = item || { id: uid() };
+        rec.name = name; rec.note = el.querySelector('#nt').value.trim(); rec.days = [...days].sort();
+        if (isC) { rec.phone = el.querySelector('#ph').value.trim(); rec.email = el.querySelector('#em').value.trim(); }
+        else rec.qty = el.querySelector('#qt').value.trim();
+        if (isC) { rec.tags = [...tgs]; delete rec.tag; } else if (tg) rec.tag = tg; else delete rec.tag;
+        if (!item) listRef(job, path).push(rec);
+        save(); closeSheet(); rerender();
+      };
+      if (item) el.querySelector('#del').onclick = () => {
+        const arr = listRef(job, path), i = arr.indexOf(item);
+        arr.splice(i, 1); save(); closeSheet(); rerender();
+        toast('Deleted', () => { arr.splice(i, 0, item); save(); rerender(); });
+      };
+      if (!item) setTimeout(() => el.querySelector('#nm').focus(), 250);
+    });
+  }
+  const calBtn = (job, on, act, kind, id) => {
+    const c = colorOf(job, 'shoot');
+    return `<button class="calb ${on ? 'on' : ''}" data-act="${act}" data-kind="${kind}" data-id="${id}" ${on ? `style="background:${tint(c)};color:${deep(c)}"` : ''} aria-label="${on ? 'Days' : 'Add to calendar'}">${ICON.calendar}</button>`;
+  };
+  const dayNameShort = (job, d) => { const t = labelsOf(job, d); return t.length ? `${fmtShort(d)} · ${t[0]}` : fmtDay(d); };
+
+  const isShootDay = (job, s) => { const p = phaseAt(job, s); return !!p && p.type === 'shoot'; };
+  const onDay = (job, kind, s) => kind === 'gear' && !isShootDay(job, s) ? [] : listRef(job, `ws|job|${kind}`).filter(i => (i.days || []).includes(s));
+  // everything to tick off on a day: manual checklist + attached gear + attached folder assets
+  function dayChecklist(job, s) {
+    const manual = (job.days && job.days[s] && job.days[s].checklist) || [];
+    const auto = [...onDay(job, 'gear', s), ...onDay(job, 'assets', s)].map(i => ({ done: !!(i.checked && i.checked[s]) }));
+    return [...manual, ...auto];
+  }
+  // Checklist tags: shared by name across Gear, Assets and Others
+  const ckName = (job, kind, it) => kind === 'others' ? (it.ctag || '') : curTagNameFolder(job, kind, it.tag);
+  function ckAllNames(job) {
+    const out = [];
+    const add = n => { if (n && !out.some(x => x.toLowerCase() === n.toLowerCase())) out.push(n); };
+    folderTagsFor(job, 'gear').forEach(t => add(t.name)); folderTagsFor(job, 'assets').forEach(t => add(t.name));
+    Object.values(job.days || {}).forEach(b => (b.checklist || []).forEach(i => add(i.ctag)));
+    return out;
+  }
+  function poolIdByName(job, kind, name) {
+    const pool = folderTagsFor(job, kind);
+    let t = pool.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!t) { t = { id: uid(), name }; pool.push(t); }
+    return t.id;
+  }
+  const ckSel = {}, teamSel = {}, sbSel = {};
+  const ckTagPill = (job, kind, it) => {
+    const n = ckName(job, kind, it);
+    return n ? `<button class="itag ib" data-act="ck-tag" data-kind="${kind}" data-id="${it.id}">${ICON.tag}${esc(n)}</button>`
+      : `<button class="ibtn" data-act="ck-tag" data-kind="${kind}" data-id="${it.id}" aria-label="Tag">${ICON.tag}</button>`;
+  };
+  function othersBlock(job, s, sel) {
+    const path = `day|${s}|checklist`, arr = listRef(job, path);
+    const shown = sel ? arr.filter(i => (i.ctag || '').toLowerCase() === sel.toLowerCase()) : arr;
+    const items = shown.map(i => `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}"><span class="mark check"><span>${ICON.check}</span></span>
+      <span class="txt">${esc(i.text)}</span>
+      <span class="iacts">${ckTagPill(job, 'others', i)}${(() => { const c = colorOf(job, 'shoot'), multi = Object.entries(job.days || {}).some(([d, b]) => d !== s && (b.checklist || []).some(x => x.text === i.text)); return `<button class="calb ${multi ? 'on' : ''}" data-act="ck-days" data-id="${i.id}" ${multi ? `style="background:${tint(c)};color:${deep(c)}"` : ''} aria-label="Days">${ICON.calendar}</button>`; })()}<button class="ibtn" data-act="item-del" data-path="${esc(path)}" data-id="${i.id}" aria-label="Delete">${ICON.close}</button></span></li>`).join('');
+    return `<section class="panel"><div class="panel-h"><h5>Others</h5></div>
+      <ul class="list">${items || '<li class="empty-list">Call sheet, permits, batteries…</li>'}</ul>
+      <form class="add-row" data-path="${esc(path)}" autocomplete="off"><input placeholder="Add a checklist item" enterkeyhint="done"><button type="submit" aria-label="Add">${ICON.plus}</button></form></section>`;
+  }
+  function ckTagSheet(job, s, kind, it) {
+    if (!it) return;
+    let sel = ckName(job, kind, it) || '', cat = kind;
+    const chips = () => ['', ...ckAllNames(job)].map(n => `<button type="button" class="chip ${sel === n ? 'on' : ''}" data-n="${esc(n)}">${n ? esc(n) : 'No tag'}</button>`).join('')
+      + `<button type="button" class="chip add-chip" id="nt">${ICON.plus}Tag</button>`;
+    const cats = () => [['gear', 'Gear'], ['assets', 'Assets'], ['others', 'Others']].map(([k, l]) => `<button type="button" data-c="${k}" class="${cat === k ? 'on' : ''}">${l}</button>`).join('');
+    sheet(`<h2 class="sh-title">Tag</h2><p class="sh-sub">${esc(it.name || it.text || '')}</p>
+      <div class="chips" id="tc">${chips()}</div>
+      <div class="add-row" id="tn" style="display:none;margin-top:8px"><input placeholder="New tag, e.g. Lighting" maxlength="40" enterkeyhint="done"><button type="button" aria-label="Add">${ICON.plus}</button></div>
+      ${kind === 'others' ? `<label class="f">Category</label><div class="seg" id="cat">${cats()}</div>
+        <p class="muted small" style="margin:6px 2px 0">Gear and Assets live in the job folder, so you can add them to other days too.</p>` : ''}
+      <button class="btn primary block" id="sv">Save</button>`, el => {
+      const bind = () => {
+        el.querySelectorAll('#tc [data-n]').forEach(c => c.onclick = () => { sel = c.dataset.n; el.querySelector('#tc').innerHTML = chips(); bind(); });
+        el.querySelector('#nt').onclick = () => { const n = el.querySelector('#tn'); n.style.display = ''; n.querySelector('input').focus(); };
+      };
+      bind();
+      const tn = el.querySelector('#tn'), tin = tn.querySelector('input');
+      const addNew = () => { const v = tin.value.trim(); if (!v) return; sel = v; tin.value = ''; tn.style.display = 'none'; el.querySelector('#tc').innerHTML = chips() .replace('</button><button type="button" class="chip add-chip"', `</button><button type="button" class="chip on" data-n="${esc(v)}">${esc(v)}</button><button type="button" class="chip add-chip"`); bind(); };
+      tn.querySelector('button').onclick = addNew;
+      tin.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addNew(); } });
+      el.querySelectorAll('#cat button').forEach(b => b.onclick = () => { cat = b.dataset.c; el.querySelectorAll('#cat button').forEach(x => x.classList.toggle('on', x === b)); });
+      el.querySelector('#sv').onclick = () => {
+        if (kind !== 'others') {
+          if (sel) it.tag = poolIdByName(job, kind, sel); else delete it.tag;
+        } else if (cat === 'others') {
+          if (sel) it.ctag = sel; else delete it.ctag;
+        } else {
+          if (cat === 'gear' && !isShootDay(job, s)) { toast('Gear can only go on shoot days.'); return; }
+          const rec = { id: uid(), name: it.text, days: [s], checked: it.done ? { [s]: true } : {} };
+          if (cat === 'assets') rec.url = '';
+          if (sel) rec.tag = poolIdByName(job, cat, sel);
+          listRef(job, `ws|job|${cat}`).push(rec);
+          const arr = listRef(job, `day|${s}|checklist`); arr.splice(arr.indexOf(it), 1);
+          toast(`Moved to ${cat === 'gear' ? 'Gear' : 'Assets'}`);
+        }
+        save(); closeSheet(); rerender();
+      };
+    });
+  }
+  // Others item on more days: copies it to each picked day's checklist (same text = same item)
+  function ckDaysSheet(job, s, it) {
+    if (!it) return;
+    const has = d => ((job.days && job.days[d] && job.days[d].checklist) || []).some(x => x.text === it.text);
+    const start = Object.keys(job.days || {}).filter(has);
+    let days = [...start];
+    sheet(`<h2 class="sh-title">${esc(it.text)}</h2><p class="sh-sub">Tap the days it should be on the checklist.</p><div class="mini" id="dm"></div>
+      <button class="btn primary block" id="sv">Save days</button>`, el => {
+      mountMini(el.querySelector('#dm'), { job, ym: s.slice(0, 7), color: () => colorOf(job, 'shoot'), range: () => [null, null],
+        sel: d => days.includes(d), pick: d => { days = days.includes(d) ? days.filter(x => x !== d) : [...days, d]; } });
+      el.querySelector('#sv').onclick = () => {
+        days.filter(d => !start.includes(d)).forEach(d => listRef(job, `day|${d}|checklist`).push({ id: uid(), text: it.text, done: false, ...(it.ctag ? { ctag: it.ctag } : {}) }));
+        start.filter(d => !days.includes(d)).forEach(d => { const a = listRef(job, `day|${d}|checklist`); for (let i = a.length - 1; i >= 0; i--) if (a[i].text === it.text) a.splice(i, 1); });
+        save(); closeSheet(); rerender();
+      };
+    });
+  }
+
+  function autoChecklist(job, s, sel) {
+    const block = (kind, title) => {
+      const arr = onDay(job, kind, s).filter(i => !sel || ckName(job, kind, i).toLowerCase() === sel.toLowerCase());
+      if (!arr.length) return '';
+      const done = arr.filter(i => i.checked && i.checked[s]).length;
+      return `<section class="panel"><div class="panel-h"><h5>${title}</h5><span class="muted small">${done}/${arr.length}</span></div><ul class="list">${arr.map(i => {
+        const on = !!(i.checked && i.checked[s]);
+        const sub = kind === 'gear' && i.qty ? `× ${esc(i.qty)}` : '';
+        return `<li class="item ${on ? 'done' : ''}" data-act="auto-toggle" data-kind="${kind}" data-id="${i.id}"><span class="mark check"><span>${ICON.check}</span></span>
+          <span class="txt">${esc(i.name)}${sub ? ` <span class="itag">${sub}</span>` : ''}</span>
+          <span class="iacts">${ckTagPill(job, kind, i)}<button class="ibtn" data-act="auto-info" data-kind="${kind}" data-id="${i.id}" aria-label="Details">${ICON.info}</button>${calBtn(job, true, 'auto-days', kind, i.id)}<button class="ibtn" data-act="auto-edit" data-kind="${kind}" data-id="${i.id}" aria-label="Edit">${ICON.edit}</button><button class="ibtn" data-act="detach" data-kind="${kind}" data-id="${i.id}" aria-label="Remove from this day">${ICON.close}</button></span></li>`;
+      }).join('')}</ul></section>`;
+    };
+    return block('gear', 'Gear') + block('assets', 'Assets');
+  }
+
+  const ctagLine = (job, it) => {
+    const n = tagIds(it).map(id => curTagNameFolder(job, 'contacts', id)).filter(Boolean).join(' · ');
+    return `<button class="itag ib ctl" data-act="item-tag" data-path="ws|job|contacts" data-id="${it.id}">${ICON.tag}${n ? esc(n) : 'Add tag'}</button>`;
+  };
+  const ftagChips = (job, kind, it) => tagIds(it).map(id => curTagNameFolder(job, kind, id)).filter(Boolean).map(n => `<span class="itag">${esc(n)}</span>`).join('');
+  function daysEditSheet(job, kind, it) {
+    if (!it) return;
+    let days = [...(it.days || [])];
+    const shootC = colorOf(job, 'shoot');
+    sheet(`<h2 class="sh-title">${esc(it.name)}</h2><p class="sh-sub">Tap the days it's needed. Tap again to remove.</p><div class="mini" id="dm"></div>
+      <button class="btn primary block" id="sv">Save days</button>`, el => {
+      mountMini(el.querySelector('#dm'), { job, ym: (CUR.date || days[0] || today()).slice(0, 7), color: () => shootC, range: () => [null, null],
+        sel: d => days.includes(d), pick: d => { days = days.includes(d) ? days.filter(x => x !== d) : [...days, d]; },
+        disabled: kind === 'gear' ? d => !isShootDay(job, d) && !days.includes(d) : null, disabledMsg: 'Gear can only go on shoot days.' });
+      el.querySelector('#sv').onclick = () => { it.days = days.sort(); save(); closeSheet(); rerender(); };
+    });
+  }
+  // × on a day: just this day, or out of the job entirely
+  function removeSheet(job, kind, it, s) {
+    sheet(`<h2 class="sh-title">Remove ${esc(it.name)}?</h2>
+      <div class="row-btns"><button class="btn" id="day">${ICON.calendar}From this day</button><button class="btn danger" id="job">${ICON.trash}From job</button></div>
+      <p class="muted small" style="margin:8px 2px 0">"From job" deletes it from the job folder and every day.</p>
+      <button class="btn ghost block" id="no">Cancel</button>`, el => {
+      el.querySelector('#day').onclick = () => {
+        it.days = (it.days || []).filter(x => x !== s); if (it.checked) delete it.checked[s];
+        save(); closeSheet(); rerender();
+        toast('Removed from this day', () => { it.days = [...it.days, s].sort(); save(); rerender(); });
+      };
+      el.querySelector('#job').onclick = () => {
+        const arr = listRef(job, `ws|job|${kind}`), i = arr.indexOf(it);
+        arr.splice(i, 1); save(); closeSheet(); rerender();
+        toast('Deleted from job', () => { arr.splice(i, 0, it); save(); rerender(); });
+      };
+      el.querySelector('#no').onclick = closeSheet;
+    });
+  }
+
+  // Crew tab on a day: people attached to it
+  function crewBlock(job, s, sel) {
+    const tags = folderTagsFor(job, 'contacts').filter(t => !sel || t.id === sel);
+    const people = onDay(job, 'contacts', s).filter(c => !sel || tagIds(c).includes(sel));
+    const line = it => `<li class="frow2" data-act="crew-card" data-id="${it.id}">
+      <span class="av">${initials(it.name)}</span>
+      <span class="fb"><span class="ft">${esc(it.name)}</span>${it.phone ? `<span class="fn">${esc(it.phone)}</span>` : ''}${ctagLine(job, it)}</span>
+      <span class="iacts">${it.phone ? `<a class="ibtn tel" href="tel:${esc(it.phone)}" aria-label="Call">${ICON.phone}</a>` : ''}
+      ${calBtn(job, true, 'auto-days', 'contacts', it.id)}
+      <button class="ibtn" data-act="crew-edit" data-kind="contacts" data-id="${it.id}" aria-label="Edit">${ICON.edit}</button>
+      <button class="ibtn" data-act="detach" data-kind="contacts" data-id="${it.id}" aria-label="Remove from this day">${ICON.close}</button></span></li>`;
+    const groups = [...tags.map(t => [t.name, people.filter(c => tagIds(c).includes(t.id))]), ['Other', people.filter(c => !tagIds(c).some(id => tags.some(t => t.id === id)))]].filter(g => g[1].length);
+    return groups.map(([name, list]) => `<section class="panel"><div class="panel-h"><h5>${esc(name)}</h5><span class="muted small">${list.length}</span></div><ul class="list">${list.map(line).join('')}</ul></section>`).join('')
+      + `<button class="btn add-phase" data-act="attach" data-kinds="contacts" style="margin-top:0">${ICON.plus}Add team member</button>`;
+  }
+  const curTagNameFolder = (job, kind, id) => { const t = folderTagsFor(job, kind).find(x => x.id === id); return t ? t.name : ''; };
+  function attachSheet(job, s, kinds = ['contacts', 'gear', 'assets']) {
+    const people = kinds.includes('contacts') ? listRef(job, 'ws|job|contacts') : [];
+    const kit = kinds.includes('gear') && isShootDay(job, s) ? listRef(job, 'ws|job|gear') : [];
+    const docs = kinds.includes('assets') ? listRef(job, 'ws|job|assets') : [];
+    const rowsFor = (arr, kind) => arr.map(it => {
+      const on = (it.days || []).includes(s);
+      return `<div class="trow"><button class="tpick" data-kind="${kind}" data-id="${it.id}"><span class="tk">${on ? ICON.check : ''}</span><span class="grow">${esc(it.name)} ${ftagChips(job, kind, it)}<small>${esc(kind === 'contacts' ? it.phone || '' : kind === 'gear' ? (it.qty ? '× ' + it.qty : '') : domainOf(it.url || ''))}</small></span></button></div>`;
+    }).join('');
+    sheet(`<h2 class="sh-title">Add to ${fmtDay(s)}</h2>
+      ${!people.length && !kit.length && !docs.length ? '<p class="sh-sub">Nothing in your job folder yet. Add contacts, gear or assets there first.</p>' : ''}
+      ${people.length ? `<label class="f">Team</label><div class="tlist">${rowsFor(people, 'contacts')}</div>` : ''}
+      ${kit.length ? `<label class="f">Gear</label><div class="tlist">${rowsFor(kit, 'gear')}</div>` : ''}
+      ${docs.length ? `<label class="f">Assets</label><div class="tlist">${rowsFor(docs, 'assets')}</div>` : ''}
+      <div class="row-btns" style="flex-wrap:wrap">
+        ${kinds.includes('contacts') ? `<button class="btn" id="nc">${ICON.plus}New team member</button>` : ''}
+        ${kinds.includes('gear') && isShootDay(job, s) ? `<button class="btn" id="ng">${ICON.plus}New gear</button>` : ''}
+        ${kinds.includes('assets') ? `<button class="btn" id="na">${ICON.plus}New asset</button>` : ''}
+      </div>
+      <button class="btn primary block" id="done">Done</button>
+      <button class="btn ghost block" id="fold">${ICON.folder2}Open job folder</button>`, el => {
+      const nc = el.querySelector('#nc'), ng = el.querySelector('#ng'), na = el.querySelector('#na');
+      if (nc) nc.onclick = () => folderItemSheet(job, 'contacts', null, { days: [s] });
+      if (ng) ng.onclick = () => folderItemSheet(job, 'gear', null, { days: [s] });
+      if (na) na.onclick = () => assetSheet('ws|job|assets', null, { days: [s] });
+      el.querySelectorAll('.tpick').forEach(b => b.onclick = () => {
+        const it = listRef(job, `ws|job|${b.dataset.kind}`).find(x => x.id === b.dataset.id);
+        const d = (it.days ||= []);
+        if (d.includes(s)) it.days = d.filter(x => x !== s); else { d.push(s); d.sort(); }
+        b.querySelector('.tk').innerHTML = it.days.includes(s) ? ICON.check : '';
+        save();
+      });
+      el.querySelector('#done').onclick = () => { closeSheet(); rerender(); };
+      el.querySelector('#fold').onclick = () => { closeSheet(); go(`/job/${job.id}/assets`); };
+    });
   }
 
   /* ---------- Job side menu ---------- */
   function jobMenu(job) {
-    const n = (job.board || []).length;
+    const n = boardsOf(job).length;
     sheet(`<div class="side-h"><div class="grow"><b>${esc(job.name)}</b>${job.client ? `<small>${esc(job.client)}</small>` : ''}</div>
         <button class="icon-btn" id="x" aria-label="Close">${ICON.close}</button></div>
       <button class="menu-item" id="sb">${ICON.board}<span class="grow">Storyboard</span>${n ? `<span class="count">${n}</span>` : ''}</button>
-      <button class="menu-item" id="as">${ICON.folder2}<span class="grow">Job assets</span>${(job.ws && job.ws.job && job.ws.job.assets || []).length ? `<span class="count">${job.ws.job.assets.length}</span>` : ''}</button>
+      <button class="menu-item" id="as">${ICON.folder2}<span class="grow">Job folder</span>${gearMissing(job) ? ICON.bang : ''}</button>
       <button class="menu-item" id="ed">${ICON.edit}<span class="grow">Edit job</span></button>
       <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>
       <button class="menu-item danger side-del" id="dj">${ICON.trash}<span class="grow">Delete job</span></button>`, el => {
@@ -580,6 +1120,7 @@
       const box = (job.days && job.days[s]) || {};
       if (p) {
         style = swatchStyle(job, p.type);
+        if (p.type === 'deadline' && p.done) style = `background:${dlLight(job)};color:#fff`;
         cls += ' ph';
       }
       const lbls = labelsOf(job, s, p || null);
@@ -594,30 +1135,32 @@
       }
       if (bar) cls += ' has-bar';
       const dlOn = p && !TYPES[p.type].milestone && deadlineAt(job, s);
-      if (dlOn) { cls += ' dl'; style += `;box-shadow:inset 0 0 0 2.5px ${colorOf(job, 'deadline')}`; }
+      if (dlOn) cls += ' dl';
       if (s === t) cls += ' today';
-      cells.push(`<button class="${cls}" style="${style}" data-act="cell" data-d="${s}">${d}${dot}${bar}${lbls.length ? `<span class="ab2"><span>${esc(lbls[0])}</span>${lbls[1] ? `<span>${esc(lbls[1])}${lbls.length > 2 ? ` +${lbls.length - 2}` : ''}</span>` : ''}</span>` : ''}</button>`);
+      // up to 3 lines; with 4+ items the 3rd line becomes "+N"
+      const shown = lbls.length > 3 ? lbls.slice(0, 2) : lbls, more = lbls.length - shown.length;
+      const dlSelf = p && TYPES[p.type].milestone && p.label ? p : null;
+      const labelHtml = shown.map((l, k) => k === 0 && dlSelf
+        ? `<span class="dltext self">${dlSelf.done ? ICON.checkSm : ICON.flagSolid}<em>${esc(l)}</em></span>`
+        : k === 0 && dlOn
+        ? `<span class="dltext" style="color:${dlOn.done ? dlLight(job) : colorOf(job, 'deadline')}">${dlOn.done ? ICON.checkSm : ICON.flagSolid}<em>${esc(l)}</em></span>`
+        : `<span>${esc(l)}</span>`).join('') + (more ? `<span class="more">+${more}</span>` : '');
+      cells.push(`<button class="${cls}" style="${style}" data-act="cell" data-long="day" data-d="${s}">${d}${dot}${bar}${lbls.length ? `<span class="ab2">${labelHtml}</span>` : ''}</button>`);
     }
     while (cells.length % 7) cells.push('<div class="cell blank"></div>');
 
     const legend = TYPE_ORDER.map(tp => `<span><i class="dot" style="background:${colorOf(job, tp)}"></i>${TYPES[tp].short}</span>`).join('');
     const phases = sortPhases(job).map(p => {
       const n = diffDays(p.start, p.end) + 1;
-      return `<button class="phase-row" data-act="phase" data-id="${p.id}">
+      return `<button class="phase-row ${p.end < today() ? 'past' : ''}" data-act="phase" data-id="${p.id}">
         <span class="swatch" style="background:${colorOf(job, p.type)}"></span>
-        <span class="grow"><div class="pt">${esc(phaseLabel(p))}</div><div class="pd">${fmtRange(p.start, p.end)}${n > 1 ? ` · ${n} days` : ''}</div>
+        <span class="grow"><div class="pt">${p.type === 'deadline' ? `<span class="dltl" style="color:${p.done ? dlLight(job) : colorOf(job, 'deadline')}">${p.done ? ICON.checkSm : ICON.flagSolid}</span>${esc(p.label || 'Deadline')}` : esc(phaseLabel(p))}</div><div class="pd">${p.start === p.end ? fmtShort(p.start) : `${fmtShort(p.start)} – ${fmtShort(p.end)}`}${n > 1 ? ` · ${n} days` : ''}</div>
 </span>
         ${ICON.right}</button>`;
     }).join('');
 
     app.innerHTML = `
-      <header class="top">
-        <button class="icon-btn" data-act="home" aria-label="Back">${ICON.back}</button>
-        <div class="grow"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>
-        <button class="icon-btn hsc" data-act="board" aria-label="Storyboard">${ICON.board}${(job.board || []).length ? `<span class="hbadge">${job.board.length}</span>` : ''}</button>
-        <button class="icon-btn hsc" data-act="jassets" aria-label="Job assets">${ICON.folder2}${(job.ws && job.ws.job && job.ws.job.assets || []).length ? `<span class="hbadge">${job.ws.job.assets.length}</span>` : ''}</button>
-        <button class="icon-btn" data-act="job-menu" aria-label="Job options">${ICON.more}</button>
-      </header>
+      ${jobBar(job, 'cal', 'home')}
       <div class="month-nav">
         <button class="icon-btn" data-act="prev" aria-label="Previous month">${ICON.left}</button>
         <h3>${MONTHS[m - 1]} ${y}</h3>
@@ -626,9 +1169,8 @@
       <div class="dow">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span>${d}</span>`).join('')}</div>
       <div class="grid" id="grid">${cells.join('')}</div>
       <div class="legend">${legend}</div>
-      <div class="section-h"><h4>Timeline</h4></div>
-      ${phases || '<p class="muted small" style="margin:0 16px 10px">No phases yet. Add pre-prod, shoot days, post and deadlines.</p>'}
-      <button class="btn add-phase" data-act="add-phase">${ICON.plus}Add phase</button>`;
+      <div class="section-h"><h4>Timeline</h4><button class="link-btn add-ph" data-act="add-phase">${ICON.plus}Add phase</button></div>
+      ${phases || '<p class="muted small" style="margin:0 16px 10px">No phases yet. Add pre-prod, shoot days, post and deadlines.</p>'}`;
 
     ACT = {
       home: () => go('/'),
@@ -640,6 +1182,7 @@
       'job-menu': () => jobMenu(job),
       board: () => go(`/job/${job.id}/board`),
       jassets: () => go(`/job/${job.id}/assets`),
+      year: () => yearSheet(job, +ym.slice(0, 4)),
     };
     normalizeBoard(job);
 
@@ -653,6 +1196,28 @@
       sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) ACT[dx < 0 ? 'next' : 'prev']();
     }, { passive: true });
+  }
+
+  // 12-month overview: dots on planned days, tap a month to jump there
+  function yearSheet(job, year) {
+    const t = today();
+    const month = m => {
+      const ym = `${year}-${pad(m + 1)}`;
+      const off = (new Date(year, m, 1).getDay() + 6) % 7, dim = new Date(year, m + 1, 0).getDate();
+      let cells = '';
+      for (let i = 0; i < off; i++) cells += '<i></i>';
+      for (let d = 1; d <= dim; d++) {
+        const s = `${ym}-${pad(d)}`, p = phaseAt(job, s);
+        cells += `<i class="${s === t ? 'td' : ''}">${p ? `<b style="background:${colorOf(job, p.type)}"></b>` : ''}</i>`;
+      }
+      return `<button class="ym" data-ym="${ym}"><span>${MONTHS[m].slice(0, 3)}</span><span class="yg">${cells}</span></button>`;
+    };
+    sheet(`<div class="yh"><button class="icon-btn" id="yp" aria-label="Previous year">${ICON.left}</button><h2 class="sh-title">${year}</h2><button class="icon-btn" id="yn" aria-label="Next year">${ICON.right}</button></div>
+      <div class="yrs">${Array.from({ length: 12 }, (_, m) => month(m)).join('')}</div>`, el => {
+      el.querySelector('#yp').onclick = () => yearSheet(job, year - 1);
+      el.querySelector('#yn').onclick = () => yearSheet(job, year + 1);
+      el.querySelectorAll('[data-ym]').forEach(b => b.onclick = () => { viewMonth[job.id] = b.dataset.ym; closeSheet(); if (location.hash === `#/job/${job.id}`) rerender(); else go(`/job/${job.id}`); });
+    });
   }
 
   /* ---------- Mini calendar (shared) ---------- */
@@ -671,7 +1236,12 @@
           const s = `${ym}-${pad(d)}`;
           const q = phaseAt(o.job, s);
           let cls = 'md', style = '';
-          if (a && s >= a && s <= (b || a)) {
+          if (o.disabled && o.disabled(s)) cls += ' dis';
+          if (o.dot && o.dot(s)) cls += ' hasdot';
+          if (o.sel && o.sel(s)) {
+            cls += ' end';
+            style = `background:${c};color:${textOn(c)}`;
+          } else if (a && s >= a && s <= (b || a)) {
             const end = s === a || s === b;
             cls += end ? ' end' : ' in';
             if (s === a) cls += ' st';
@@ -690,7 +1260,10 @@
           <div class="mini-g">${cells}</div>
           ${o.hint ? `<p class="mini-hint">${esc(o.hint())}</p>` : ''}`;
         box.querySelectorAll('[data-m]').forEach(bt => bt.onclick = () => { ym = shiftMonth(ym, +bt.dataset.m); api.render(); });
-        box.querySelectorAll('.md').forEach(bt => bt.onclick = () => { if (o.pick(bt.dataset.d) !== false) api.render(); });
+        box.querySelectorAll('.md').forEach(bt => bt.onclick = () => {
+          if (o.disabled && o.disabled(bt.dataset.d)) { toast(o.disabledMsg || 'Not available on this day.'); return; }
+          if (o.pick(bt.dataset.d) !== false) api.render();
+        });
       },
     };
     api.render();
@@ -711,13 +1284,14 @@
         <span class="rarr" id="rarr">${ICON.right}</span>
         <button type="button" class="rb" id="rbE"><small>End</small><b id="sv2"></b></button>
       </div>
-      <div class="mini" id="mini"></div>
       <details class="manual"><summary>Type dates instead</summary>
         <div class="two" id="dates">
           <div><label class="f">Start</label><input type="date" id="st" value="${ph ? ph.start : (startDate || '')}"></div>
           <div id="endWrap"><label class="f">End</label><input type="date" id="en" value="${ph ? ph.end : (startDate || '')}"></div>
         </div>
       </details>
+      <div class="mini" id="mini"></div>
+
       <div id="lbWrap"><label class="f">Label</label><input id="lb" value="${esc(ph ? ph.label || '' : '')}"></div>
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${isNew ? 'Add to calendar' : 'Save'}</button>
@@ -793,15 +1367,45 @@
     });
   }
 
+  /* ---------- Long-press a day: quick actions ---------- */
+  function dayQuick(job, s) {
+    const dl = deadlineAt(job, s);
+    sheet(`<h2 class="sh-title">${fmtLong(s)}</h2>
+      <button class="menu-item" id="qd">${ICON.flag}<span class="grow">${dl ? 'Edit deadline' : 'Add deadline'}</span></button>
+      <button class="menu-item" id="qt">${ICON.check}<span class="grow">Add to-do</span></button>
+      <button class="menu-item" id="qc">${ICON.users}<span class="grow">Add team, gear or assets</span></button>
+      <button class="menu-item" id="qp">${ICON.plus}<span class="grow">Add phase</span></button>`, el => {
+      el.querySelector('#qc').onclick = () => attachSheet(job, s);
+      el.querySelector('#qd').onclick = () => dl ? phaseEditor(job, dl) : quickDeadline(job, s);
+      el.querySelector('#qt').onclick = () => { const p = phaseAt(job, s); dayTab[p ? p.type : 'none'] = 'notes'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
+      el.querySelector('#qp').onclick = () => phaseEditor(job, null, s);
+    });
+  }
+  function quickDeadline(job, s) {
+    sheet(`<h2 class="sh-title">Add deadline</h2><p class="sh-sub">${fmtLong(s)}</p>
+      <input id="dv" maxlength="40" placeholder="e.g. Draft v1, Final edit">
+      <div class="err" id="err"></div>
+      <button class="btn primary block" id="sv">${ICON.flag}Add deadline</button>`, el => {
+      const dv = el.querySelector('#dv');
+      el.querySelector('#sv').onclick = () => {
+        if (deadlineAt(job, s)) { el.querySelector('#err').textContent = 'This day already has a deadline.'; return; }
+        job.phases.push({ id: uid(), type: 'deadline', start: s, end: s, label: dv.value.trim(), tags: [] });
+        sortPhases(job); save(); closeSheet(); rerender();
+      };
+      dv.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#sv').click(); });
+      setTimeout(() => dv.focus(), 250);
+    });
+  }
+
   /* ---------- Date preview ---------- */
-  function preview(job, s) {
+  function preview(job, s, opt = {}) {
     const p = phaseAt(job, s);
     const todos = listRef(job, `day|${s}|todo`);
     const openTodos = todos.filter(i => !i.done);
     const goMisc = () => { dayTab[p ? p.type : 'none'] = 'notes'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
     if (!p) {
       const misc = hasMisc(job, s);
-      sheet(`<h2 class="sh-title">${fmtLong(s)}</h2>
+      sheet(`<div class="pv-head"><button class="pv-done" id="pvdone" aria-label="Done">${ICON.check}</button></div><h2 class="sh-title">${fmtLong(s)}</h2>
         ${misc ? (openTodos.length ? `<ul class="pv-list">${openTodos.slice(0, 4).map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>` : '<p class="sh-sub">All to-dos done.</p>')
                : '<p class="sh-sub">Nothing planned for this day.</p>'}
         ${misc ? `<button class="btn primary block" id="misc">Open full day</button>
@@ -809,13 +1413,14 @@
         : `<button class="btn primary block" id="add">${ICON.plus}Add phase</button>
           <button class="btn block" id="misc">${ICON.plus}Add to-do</button>`}`, el => {
         el.querySelector('#misc').onclick = goMisc;
+        el.querySelector('#pvdone').onclick = closeSheet;
         el.querySelector('#add').onclick = () => phaseEditor(job, null, s);
       });
       return;
     }
     const T = TYPES[p.type], c = colorOf(job, p.type);
     const total = diffDays(p.start, p.end) + 1, n = diffDays(p.start, s) + 1;
-    const pill = `<span class="pill" style="${swatchStyle(job, p.type)}">${T.short}${total > 1 ? ` · Day ${n} of ${total}` : ''}</span>`;
+    const pill = `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">Day ${n} of ${total}</span>` : ''}`;
     const open = arr => arr.filter(i => !i.done);
     const bullets = (arr, max = 3) => {
       const o = open(arr).slice(0, max);
@@ -826,45 +1431,104 @@
       const o = open(arr);
       return o.length ? `<div class="pv-notes"><small>Notes</small><ul class="pv-list">${o.slice(0, max).map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>${o.length > max ? `<small>+${o.length - max} more</small>` : ''}</div>` : '';
     };
-    const prog = (label, arr) => {
+    const prog = (label, arr, tabKey) => {
+      if (!arr.length) return '';
       const left = open(arr).length, done = arr.length - left, pct = arr.length ? done / arr.length * 100 : 0;
-      return `<div class="prog"><div class="pg-h"><b>${label}</b><span>${done}/${arr.length} done</span></div>
+      return `<div class="prog ${left ? '' : 'full'}" data-go="${tabKey}">${tabKey === 'notes' ? `<button class="pg-add" id="qadd" aria-label="Add a to-do">${ICON.plus}</button>` : ''}<div class="pg-h"><b>${label}</b><span>${done}/${arr.length}</span></div>
         <div class="pg-bar"><i style="width:${pct}%;background:${c}"></i></div>
         <small>${!arr.length ? 'Nothing added yet' : left ? `${left} left` : 'All done'}</small></div>`;
     };
     if (p.type === 'shoot') {
-      const shots = listRef(job, `day|${s}|shotlist`), checks = listRef(job, `day|${s}|checklist`), sched = listRef(job, `day|${s}|schedule`);
+      const shots = listRef(job, `day|${s}|shotlist`), checks = dayChecklist(job, s), sched = listRef(job, `day|${s}|schedule`);
       const firstBlk = [...sched].sort((a, b) => (a.start || '').localeCompare(b.start || ''))[0];
-      body = `<div class="progs">${prog('Shots', shots)}${prog('Checklist', checks)}</div>
-        ${firstBlk ? `<p class="pv-first">${ICON.calendar}First up: <b>${firstBlk.start || ''}</b> ${esc(firstBlk.title || '')}</p>` : ''}
-        ${bullets(listRef(job, `day|${s}|notes`))}`;
+      body = [prog('Shots', shots, 'shotlist'), prog('Checklist', checks, 'checklist'), prog('To-do', todos, 'notes')];
     } else if (T.milestone) {
       const notes = listRef(job, `ws|${p.id}|notes`);
-      body = `${p.label ? `<p style="font-size:18px;font-weight:650;margin:12px 0 0">${esc(p.label)}</p>` : ''}
-        <div class="progs one">${prog('To-do', todos)}</div>${notesPreview(notes, 4)}`;
+      body = `
+`;
+      body = [body, prog('To-do', todos, 'notes')];
     } else {
       const notes = listRef(job, `ws|${p.id}|notes`), assets = listRef(job, `ws|${p.id}|assets`);
       const fromC = listRef(job, `ws|${p.id}|fromClient`);
-      body = `<div class="progs">${prog('To-do', todos)}${prog('Feedback', fromC)}</div>
-        <p class="pv-first">${ICON.link}${assets.length ? `<b>${assets.length}</b> asset${assets.length > 1 ? 's' : ''} saved` : 'No assets yet'}</p>
-        ${notesPreview(notes)}`;
+      body = [prog('To-do', todos, 'notes'), prog('Feedback', fromC, 'clients'), `<p class="pv-first">${ICON.link}${assets.length ? `<b>${assets.length}</b> asset${assets.length > 1 ? 's' : ''} saved` : 'No assets yet'}</p>`];
     }
-    const dlTop = !T.milestone && deadlineAt(job, s);
-    const dayTags = labelsOf(job, s, p).slice(dlTop ? 1 : 0);
-    sheet(`<div class="pv-head">${pill}</div>
-      <h2 class="sh-title">${fmtLong(s)}</h2>
-      ${dlTop ? `<button class="dl-banner" id="dlb" style="--dc:${colorOf(job, 'deadline')}">${ICON.flag}<span class="grow">Deadline${dlTop.label ? ` · ${esc(dlTop.label)}` : ''}</span>${ICON.right}</button>` : ''}
-      ${dayTags.length ? `<div class="pv-tags">${dayTags.map(t => `<span class="tchip static">${esc(t)}</span>`).join('')}</div>` : ''}
-
+    {
+      const pre = body.length === 2 && !body[0].startsWith('<div class="prog') ? body.shift() : '';
+      const extra = body.length && body[body.length - 1].startsWith('<p') ? body.pop() : '';
+      const cards = body.filter(Boolean);
+      body = pre + (cards.length ? `<div class="progs">${cards.join('')}</div>` : '') + extra;
+    }
+    const dlTop = T.milestone ? p : deadlineAt(job, s);
+    const dayTags = labelsOf(job, s, p).slice(dlTop && (!T.milestone || p.label) ? 1 : 0);
+    const sbDay = p.type === 'shoot' ? boardsOn(job, s) : [];
+    sheet(`<div class="pv-head">${pill}<button class="icon-btn pv-edit" id="edit" aria-label="Edit phase">${ICON.edit}</button><button class="pv-done" id="pvdone" aria-label="Done">${ICON.check}</button></div>
+      <div class="pv-title"><h2 class="sh-title pv-date" id="odate">${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} • ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</h2><button class="pv-open" id="open" hidden></button></div>
+      ${dlTop || dayTags.length || sbDay.length ? `<div class="pv-tags">${dlTop ? `<button class="dl-pill" id="dlb" style="background:${dlTop.done ? dlLight(job) : colorOf(job, 'deadline')}">${dlTop.done ? ICON.checkSm : ICON.flag}${dlTop.label ? esc(dlTop.label) : 'Deadline'}</button>` : ''}${sbDay.map(b => `<button class="dl-pill sbp" data-b="${b.id}" style="--sbc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}${dayTags.map(t => `<span class="tchip static">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${!T.milestone && dayTags.length ? `<button class="tchip add sm" id="qtagbtn">${ICON.plus}Add tag</button>` : ''}
+      ${!T.milestone ? `<form class="add-row pv-tagadd" id="qtag" autocomplete="off" ${dayTags.length ? 'style="display:none"' : ''}><span class="ti">${ICON.tag}</span><input placeholder="Add a tag for this day (optional)" maxlength="40" enterkeyhint="done"><button type="submit" aria-label="Add tag">${ICON.plus}</button></form>` : ''}
       ${body}
-      <button class="pv-misc" id="misc">${openTodos.length ? ICON.bang : ICON.check}
-        <span>${!todos.length ? 'Add a to-do' : p.type !== 'shoot' ? 'Open to-dos' : openTodos.length ? `To-do · ${openTodos.length} of ${todos.length} open` : 'To-do · all done'}</span>${ICON.right}</button>
-      <button class="btn primary block" id="open">Open full day</button>
-      <button class="btn block" id="edit">${ICON.edit}Edit phase</button>`, el => {
+      ${(() => {
+        const sched = p.type === 'shoot' ? [...listRef(job, `day|${s}|schedule`)].filter(x => x.start).sort((a, b) => a.start.localeCompare(b.start)) : [];
+        const np = onDay(job, 'contacts', s).length, ng = onDay(job, 'gear', s).length;
+        const notesArr = p.type === 'shoot' ? listRef(job, `day|${s}|notes`) : listRef(job, `ws|${p.id}|notes`);
+        const nn = notesArr.filter(i => !i.done).length;
+        const st = [
+          sched.length ? `<button class="pst" data-go="schedule">${ICON.clock}<b>${sched[0].start}</b></button>` : '',
+          np ? `<button class="pst" data-go="crew">${ICON.users}<b>${np}</b></button>` : '',
+          ng ? `<button class="pst" data-go="checklist">${ICON.box}<b>${ng}</b></button>` : '',
+          nn ? `<button class="pst" data-go="notes">${ICON.notepad}<b>${nn}</b></button>` : '',
+        ].filter(Boolean).join('');
+        return st ? `<div class="pv-stats2">${st}</div>` : '';
+      })()}
+      ${!todos.length ? `<button class="tchip add sm pv-addtodo" id="misc">${ICON.plus}Add a to-do</button>` : ''}
+      <form class="add-row pv-tagadd pv-qtodo" id="qtodo" autocomplete="off" style="display:none"><span class="ti">${ICON.check}</span><input placeholder="Add a to-do for this day" enterkeyhint="done"><button type="submit" aria-label="Add to-do">${ICON.plus}</button></form>
+      <button class="pv-openfull" id="openb">Open day${ICON.right}</button>
+`, el => {
+      const qt = el.querySelector('#qtag'), qb = el.querySelector('#qtagbtn');
+      if (qb) qb.onclick = () => { qb.style.display = 'none'; qt.style.display = ''; qt.querySelector('input').focus(); };
+      if (qt) qt.onsubmit = e => {
+        e.preventDefault();
+        const v = qt.querySelector('input').value.trim();
+        if (!v) return;
+        (p.tags ||= []).push({ id: uid(), name: v, start: s, end: s, whole: false });
+        save(); rerender(); preview(job, s);
+      };
       el.querySelector('#open').onclick = () => { closeSheet(); go(`/job/${job.id}/day/${s}`); };
+      { const od = el.querySelector('#odate'); if (od) od.onclick = () => el.querySelector('#open').click(); }
+      { const ob = el.querySelector('#openb'); if (ob) ob.onclick = () => el.querySelector('#open').click(); }
+      el.querySelectorAll('.pst[data-go]').forEach(b => b.onclick = () => { dayTab[p.type] = b.dataset.go; closeSheet(); go(`/job/${job.id}/day/${s}`); });
       if (dlTop) el.querySelector('#dlb').onclick = () => { dayTab[p.type] = 'deadline'; closeSheet(); go(`/job/${job.id}/day/${s}`); };
       el.querySelector('#edit').onclick = () => phaseEditor(job, p);
-      el.querySelector('#misc').onclick = goMisc;
+      const qf = el.querySelector('#qtodo');
+      const openQ = e => { if (e) e.stopPropagation(); qf.style.display = ''; qf.querySelector('input').focus(); };
+      const mb = el.querySelector('#misc'); if (mb) mb.onclick = () => openQ();
+      const qa = el.querySelector('#qadd'); if (qa) qa.onclick = openQ;
+      let dirty = false;
+      const finish = () => { closeSheet(); if (dirty) rerender(); };
+      el.querySelector('#pvdone').onclick = finish;
+      sheetRoot.querySelector('.backdrop').onclick = finish;
+      qf.onsubmit = e => {
+        e.preventDefault();
+        const inp = qf.querySelector('input'), v = inp.value.trim();
+        if (!v) return;
+        listRef(job, `day|${s}|todo`).push({ id: uid(), text: v, done: false });
+        save(); dirty = true; inp.value = ''; inp.focus();
+        // refresh just the To-do card
+        const html = prog('To-do', todos, 'notes');
+        const old = el.querySelector('.prog[data-go=notes]');
+        if (old) old.outerHTML = html;
+        else {
+          let pr = el.querySelector('.progs');
+          if (!pr) { pr = document.createElement('div'); pr.className = 'progs'; qf.parentNode.insertBefore(pr, qf); }
+          pr.insertAdjacentHTML('beforeend', html);
+        }
+        const pill = el.querySelector('.pv-addtodo'); if (pill) pill.remove();
+        const card = el.querySelector('.prog[data-go=notes]');
+        card.onclick = () => { closeSheet(); dayTab[p.type] = 'notes'; go(`/job/${job.id}/day/${s}`); };
+        card.querySelector('#qadd').onclick = openQ;
+      };
+      el.querySelectorAll('.sbp[data-b]').forEach(b => b.onclick = () => { closeSheet(); go(`/job/${job.id}/board/${b.dataset.b}`); });
+      el.querySelectorAll('.prog[data-go]').forEach(b => b.onclick = () => { dayTab[p.type] = b.dataset.go; closeSheet(); go(`/job/${job.id}/day/${s}`); });
     });
   }
 
@@ -873,11 +1537,13 @@
      ========================================================= */
   function listBlock(path, opts = {}) {
     const job = CUR.job;
-    const arr = listRef(job, path);
+    let arr = listRef(job, path);
+    if (opts.filter) arr = arr.filter(opts.filter);
+    if (opts.order) arr = [...arr].sort((a, b) => opts.order(a) - opts.order(b));
     const [scope, , field] = path.split('|');
     const hideKey = `${scope}|${field}`;
     const hide = !!S.ui.hide[hideKey];
-    const pool = CUR.tag ? arr.filter(i => i.tag === CUR.tag) : arr;
+    const pool = CUR.tag ? arr.filter(i => tagIds(i).includes(CUR.tag)) : arr;
     const doneCount = pool.filter(i => i.done).length;
     const style = opts.style || 'bullet';
     const shown = hide ? pool.filter(i => !i.done) : pool;
@@ -885,34 +1551,40 @@
       const num = arr.indexOf(i) + 1;
       const mark = style === 'check' ? `<span class="mark check"><span>${ICON.check}</span></span>`
         : style === 'num' ? `<span class="mark num">${num}</span>` : '<span class="mark bullet"></span>';
-      const fr = i.sb && (job.board || []).find(x => x.id === i.sb);
+      const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
       return `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}">${mark}<span class="txt">${esc(i.text)}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn" data-act="hide" data-k="${hideKey}">${hide ? ICON.eye + `Show done (${doneCount})` : ICON.eyeOff + 'Hide done'}</button>` : '';
     return `<section class="panel">
-      <div class="panel-h"><h5>${esc(opts.title || '')}</h5>${toggle}</div>
+      <div class="panel-h"><h5>${opts.color ? `<i class="dot" style="background:${opts.color}"></i>` : ''}${esc(opts.title || '')}</h5>${toggle}</div>
       <ul class="list">${items || `<li class="empty-list">${esc(opts.empty || 'Nothing here yet.')}</li>`}</ul>
-      <form class="add-row" data-path="${esc(path)}" autocomplete="off"><input placeholder="${esc(opts.placeholder || 'Add a note')}" enterkeyhint="done"><button type="submit" aria-label="Add">${ICON.plus}</button></form>
+      ${opts.noAdd ? '' : `<form class="add-row" data-path="${esc(path)}" autocomplete="off"><input placeholder="${esc(opts.placeholder || 'Add a note')}" enterkeyhint="done"><button type="submit" aria-label="Add">${ICON.plus}</button></form>`}
     </section>`;
   }
 
   // tag button (All view, inside a phase) + delete button for a list item or asset card
-  function itemActs(path, it) {
+  const curTags = () => CUR.folder ? folderTagsFor(CUR.job, CUR.folderKind) : (CUR.phase && CUR.phase.tags) || [];
+  const curTagName = id => { const t = curTags().find(x => x.id === id); return t ? t.name : ''; };
+  const canTag = path => CUR.folder || (CUR.phase && !path.startsWith('ws|job|'));
+  function itemActs(path, it, pre = '') {
     let tagBtn = '';
-    if (CUR.phase && !CUR.tag && !CUR.noTag && !path.startsWith('ws|job|')) {
-      const tg = it.tag ? tagName(CUR.phase, it.tag) : '';
+    if (path.endsWith('|shotlist')) {
+      tagBtn = it.sb ? `<button class="ibtn" data-act="shot-info" data-id="${it.sb}" aria-label="Scene card">${ICON.info}</button>` : '';
+    } else if (canTag(path) && !CUR.noTag) {
+      const tg = tagIds(it).map(curTagName).filter(Boolean).join(' · ');
       tagBtn = tg ? `<button class="itag ib" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}">${ICON.tag}${esc(tg)}</button>`
         : `<button class="ibtn" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}" aria-label="Tag">${ICON.tag}</button>`;
     }
-    return `<span class="iacts">${tagBtn}<button class="ibtn" data-act="item-del" data-path="${esc(path)}" data-id="${it.id}" aria-label="Delete">${ICON.close}</button></span>`;
+    return `<span class="iacts">${tagBtn}${pre}<button class="ibtn" data-act="item-del" data-path="${esc(path)}" data-id="${it.id}" aria-label="Delete">${ICON.close}</button></span>`;
   }
   function assetsBlock(path) {
     const all = listRef(CUR.job, path);
-    const arr = CUR.tag ? all.filter(a => a.tag === CUR.tag) : all;
+    const arr = CUR.tag ? all.filter(a => tagIds(a).includes(CUR.tag)) : all;
     const cards = arr.map(a => {
-      return `<a class="asset" href="${esc(a.url)}" target="_blank" rel="noopener" data-long="asset" data-path="${esc(path)}" data-id="${a.id}">
-        <span class="a-top"><span class="ai">${assetIcon(a.url)}</span>${itemActs(path, a)}</span><span class="nm">${esc(a.name)}</span><span class="dm">${esc(domainOf(a.url))}</span></a>`;
+      const asLink = a.url && path !== 'ws|job|assets';
+      return `<${asLink ? 'a' : 'div'} class="asset" ${asLink ? `href="${esc(a.url)}" target="_blank" rel="noopener"` : `data-act="asset-card" data-id="${a.id}"`} data-long="asset" data-path="${esc(path)}" data-id="${a.id}">
+        <span class="a-top"><span class="ai">${assetIcon(a.url)}</span>${itemActs(path, a, path === 'ws|job|assets' ? calBtn(CUR.job, (a.days || []).length, 'f-days', 'assets', a.id) : '')}</span><span class="nm">${esc(a.name)}</span><span class="dm">${esc(a.url ? domainOf(a.url) : 'No link')}</span></${asLink ? 'a' : 'div'}>`;
     }).join('');
     return `<div class="assets">${cards}<button class="asset add" data-act="asset-add" data-path="${esc(path)}">${ICON.plus}Add link</button></div>`;
   }
@@ -942,19 +1614,31 @@
     if (group.length) flush();
     const meta = b => `${b.start ? `${b.start}${b.end ? ` – ${b.end}` : ''}` : ''}`;
     const blkInner = b => `<div class="bt">${esc(b.title || 'Untitled')}</div>
-        ${b.start ? `<div class="bm">${meta(b)}</div>` : ''}
+        ${(b.start || (b.items || []).length || b.loc || (b.shots || []).length) ? `<div class="bm">${b.start ? `<span class="btm">${meta(b)}</span>` : ''}${(() => {
+          const ppl = (b.items || []).filter(k => k.startsWith('contacts:')).map(k => listRef(CUR.job, 'ws|job|contacts').find(c => `contacts:${c.id}` === k)).filter(Boolean);
+          const cast = ppl.filter(c => isCast(c) || !isExtra(c)), extras = ppl.filter(c => isExtra(c) && !isCast(c));
+          const nItems = (b.items || []).filter(k => !k.startsWith('contacts:')).length;
+          const nShots = (b.shots || []).filter(fid => allFrames(CUR.job).some(f => f.id === fid)).length;
+          const bits = [
+            b.loc ? `<span class="bci grow1">${ICON.pin}<span class="ell">${esc(b.loc)}</span></span>` : '',
+            cast.length ? `<span class="bci grow1">${ICON.person}<span class="ell">${cast.map(c => esc(c.name)).join(', ')}</span></span>` : '',
+            extras.length ? `<span class="bci">${ICON.users}${extras.length}</span>` : '',
+            nItems ? `<span class="bci">${ICON.box}${nItems}</span>` : '',
+            nShots ? `<span class="bci">${ICON.camera}${nShots}</span>` : '',
+          ].filter(Boolean).join('<span class="bsep">•</span>');
+          return bits && b.start ? '<span class="bsep">•</span>' + bits : bits;
+        })()}</div>` : ''}
         ${b.note ? `<div class="bn">${esc(b.note)}</div>` : ''}
         ${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">${ICON.pin}${esc(domainOf(b.link))}</a>` : ''}`;
     const blocks = timed.map(x => {
       const top = (x.s - from * 60) / 60 * HOUR_PX + 1;
       const h = Math.max((x.e - x.s) / 60 * HOUR_PX - 3, 24);
       const short = (x.e - x.s) < 50;
-      return `<div class="blk tl-b ${short ? 'short' : ''}" style="--c:${color};--bg:${tint(color)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-edit" data-id="${x.b.id}">${blkInner(x.b)}</div>`;
+      return `<div class="blk tl-b ${short ? 'short' : ''}" style="--c:${color};--bg:${tint(color)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}">${blkInner(x.b)}</div>`;
     }).join('');
     let lines = '';
     for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${pad(h % 24)}:00</span></div>`;
-    return `<p class="hint">Tap the timeline to add a block. Tap a block to edit it.</p>
-      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
+    return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
       <div class="tl" style="height:${(to - from) * HOUR_PX + 12}px">${lines}<div class="lane" data-act="sched-add" data-from="${from}">${blocks}</div></div>`;
   }
 
@@ -966,11 +1650,14 @@
     const total = p ? diffDays(p.start, p.end) + 1 : 1, n = p ? diffDays(p.start, s) + 1 : 1;
     let tabs;
     if (!p) tabs = [];
-    else if (p.type === 'shoot') tabs = [['checklist', 'Checklist'], ['shotlist', 'Shotlist'], ['schedule', 'Schedule'], ['notes', 'Notes']];
-    else if (T.milestone) tabs = [['notes', 'Notes']];
-    else tabs = [['assets', 'Assets'], ['clients', 'Clients'], ['notes', 'Notes']];
-    if (!tabs.some(t => t[0] === 'notes')) tabs.push(['notes', 'Notes']);
+    else if (p.type === 'shoot') tabs = [['checklist', 'Checklist'], ['shotlist', 'Shotlist'], ['schedule', 'Schedule'], ['notes', 'To-do']];
+    else if (T.milestone) tabs = [['notes', 'To-do']];
+    else tabs = [['assets', 'Assets'], ['clients', 'Clients'], ['notes', 'To-do']];
+    if (p && p.type !== 'shoot' && (onDay(job, 'gear', s).length || onDay(job, 'assets', s).length)) tabs.unshift(['checklist', 'Checklist']);
+    if (onDay(job, 'contacts', s).length) tabs.splice(tabs.findIndex(t => t[0] === 'notes') < 0 ? tabs.length : tabs.findIndex(t => t[0] === 'notes'), 0, ['crew', 'Team']);
+    if (!tabs.some(t => t[0] === 'notes')) tabs.push(['notes', 'To-do']);
     const dl = p && !T.milestone ? deadlineAt(job, s) : null;
+    const dlAny = deadlineAt(job, s);
     if (dl) tabs.push(['deadline', 'Deadline']);
     let tab = dayTab[key];
     if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
@@ -979,11 +1666,38 @@
     const prevD = dates.filter(d => d < s).pop(), nextD = dates.find(d => d > s);
 
     const dayTagList = p ? tagsOn(job, s, p) : [];
+    const sbOn = p && p.type === 'shoot' && tab === 'shotlist' ? boardsOn(job, s) : [];
+    const sbAll = p && p.type === 'shoot' ? boardsOn(job, s) : [];
+    CUR.sb = tab === 'shotlist' && sbSel[`${job.id}|${s}`] && sbOn.some(b => b.id === sbSel[`${job.id}|${s}`]) ? sbSel[`${job.id}|${s}`] : null;
     const selKey = p ? `${job.id}|${p.id}` : '';
-    CUR.tag = p && selTag[selKey] && dayTagList.some(t => t.id === selTag[selKey]) ? selTag[selKey] : null;
+    CUR.tag = !CUR.sb && p && selTag[selKey] && dayTagList.some(t => t.id === selTag[selKey]) ? selTag[selKey] : null;
+    const ckKey = `${job.id}|${s}`;
+    if (tab === 'checklist') {
+      CUR.noTag = true;
+      const names = [];
+      ['gear', 'assets'].forEach(k => onDay(job, k, s).forEach(i => { const n = ckName(job, k, i); if (n && !names.includes(n)) names.push(n); }));
+      listRef(job, `day|${s}|checklist`).forEach(i => { if (i.ctag && !names.includes(i.ctag)) names.push(i.ctag); });
+      CUR.ckNames = names;
+      CUR.ckTag = ckSel[ckKey] && names.includes(ckSel[ckKey]) ? ckSel[ckKey] : null;
+    } else CUR.ckTag = null;
+    if (tab === 'crew') {
+      const ids = new Set(); onDay(job, 'contacts', s).forEach(c => tagIds(c).forEach(id => ids.add(id)));
+      CUR.teamTags = folderTagsFor(job, 'contacts').filter(t => ids.has(t.id));
+      CUR.teamTag = teamSel[ckKey] && CUR.teamTags.some(t => t.id === teamSel[ckKey]) ? teamSel[ckKey] : null;
+    }
+    const tabOpen = k => k === 'notes' ? openTodoCount(job, s) > 0
+      : k === 'checklist' ? dayChecklist(job, s).some(i => !i.done)
+      : k === 'shotlist' ? listRef(job, `day|${s}|shotlist`).some(i => !i.done)
+      : k === 'deadline' ? !!(dl && !dl.done) : false;
     let content = '';
     const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Things to do or deliver on this day.' });
-    if (tab === 'deadline' && dl) {
+    if (tab === 'checklist' && p && p.type !== 'shoot') {
+      CUR.noTag = true;
+      content = autoChecklist(job, s, CUR.ckTag) + `<button class="btn add-phase" data-act="attach" data-kinds="gear,assets" style="margin-top:0">${ICON.plus}Add gear or assets from job folder</button>`;
+    } else if (tab === 'crew') {
+      CUR.noTag = true;
+      content = crewBlock(job, s, CUR.teamTag);
+    } else if (tab === 'deadline' && dl) {
       CUR.tag = null; CUR.noTag = true;
       content = listBlock(`ws|${dl.id}|notes`, { title: dl.label || 'Deadline', placeholder: 'What needs to be delivered?', empty: 'Notes for this deadline.' })
         + `<button class="btn block" data-act="edit-dl" style="width:calc(100% - 32px);margin:0 16px 14px">${ICON.edit}Edit deadline</button>`;
@@ -991,12 +1705,19 @@
       const notesPath = !p ? `day|${s}|miscNotes` : p.type === 'shoot' ? `day|${s}|notes` : `ws|${p.id}|notes`;
       const shared = p && p.type !== 'shoot' && !T.milestone && total > 1
         ? `<p class="hint">Notes are shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}. To-do is just for this day.</p>` : '';
-      content = shared + listBlock(notesPath, { title: p && T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note' }) + todoBlock();
+      content = todoBlock() + shared.replace('Notes are shared', 'Notes below are shared').replace(' To-do is just for this day.', '') + listBlock(notesPath, { title: p && T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note' });
     } else if (p.type === 'shoot') {
       const base = `day|${s}|`;
-      if (tab === 'checklist') content = listBlock(base + 'checklist', { title: 'Checklist', style: 'check', placeholder: 'Add a checklist item', empty: 'Gear, call sheet, permits, batteries…' });
-      if (tab === 'shotlist') content = listBlock(base + 'shotlist', { title: 'Shotlist', style: 'num', placeholder: 'Add a shot', empty: 'No shots yet. Add them here, or send frames from the storyboard.' })
-        + `<button class="sb-row" data-act="board">${ICON.board}<span class="grow"><b>Storyboard</b><small>Send frames to this shoot day</small></span>${ICON.right}</button>`;
+      if (tab === 'checklist') content = autoChecklist(job, s, CUR.ckTag) + othersBlock(job, s, CUR.ckTag)
+        + `<button class="btn add-phase" data-act="attach" data-kinds="gear,assets" style="margin-top:0">${ICON.plus}Add gear or assets from job folder</button>`;
+      if (tab === 'shotlist') {
+        const bOn = boardsOn(job, s), inB = id => bOn.some(b => b.frames.some(f => f.id === id));
+        content = bOn.filter(b => !CUR.sb || CUR.sb === b.id).map(b => listBlock(base + 'shotlist', {
+          title: `Shotlist · ${b.name}`, style: 'num', noAdd: true, color: b.color,
+          filter: i => i.sb && b.frames.some(f => f.id === i.sb), order: i => b.frames.findIndex(f => f.id === i.sb) })).join('')
+          + (CUR.sb ? '' : listBlock(base + 'shotlist', { title: 'Shotlist', style: 'num', filter: i => !i.sb || !inB(i.sb), placeholder: 'Add a shot', empty: bOn.length ? 'Extra shots that aren’t on a storyboard.' : 'No shots yet. Add them here, or send scenes from a storyboard.' }))
+          + `<button class="sb-row" data-act="send-frames">${ICON.board}<span class="grow"><b>Storyboard</b><small>Send scenes to this shoot day</small></span>${ICON.right}</button>`;
+      }
       if (tab === 'schedule') content = schedBlock(base + 'schedule', c);
     } else {
       const base = `ws|${p.id}|`;
@@ -1008,29 +1729,39 @@
     }
 
     app.innerHTML = `
-      <header class="top">
-        <button class="icon-btn" data-act="back" aria-label="Back to calendar">${ICON.back}</button>
-        <div class="grow"><h2>${fmtDay(s)}</h2><div class="sub">${esc(job.name)}</div></div>
+      ${jobBar(job, 'day')}
+      <div class="subbar"><h3>${fmtDot(s)}</h3>
         <button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button>
         <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
-      </header>
-      <div class="day-chip"><span class="pill" style="${swatchStyle(job, p ? p.type : 'misc')}">${T.short}${total > 1 ? ` · Day ${n} of ${total}` : ''}</span></div>
-      ${dl ? `<button class="dl-banner day" data-act="tab" data-k="deadline" style="--dc:${colorOf(job, 'deadline')}">${ICON.flag}<span class="grow">Deadline${dl.label ? ` · ${esc(dl.label)}` : ''}</span>${ICON.right}</button>` : ''}
-      ${p && tab !== 'deadline' ? `<div class="tagbar">
-        <button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="tag" data-id="">All</button>
-        ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-long="tag">${esc(t.name)}</button>`).join('')}
+      </div>
+      <div class="day-chip pv-head">${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">Day ${n} of ${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}</div>
+      ${dlAny ? `<div class="dl-banner day ${dlAny.done ? 'done' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}">
+        <button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button>
+        ${dlAny.done ? ICON.checkSm : ICON.flag}<span class="grow">${dlAny.done ? 'Submitted' : 'Deadline'}${dlAny.label ? ` · ${esc(dlAny.label)}` : ''}</span>${dl ? ICON.right : ''}</div>` : ''}
+      ${sbAll.map(b => { const n = b.frames.filter(f => f.day === s).length; return `<div class="dl-banner day sbb" data-act="open-board" data-id="${b.id}" style="--dc:${b.color}">${ICON.board}<span class="grow">${esc(b.name)} · ${n} scene${n > 1 ? 's' : ''}</span>${ICON.right}</div>`; }).join('')}
+      ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${tabOpen(k) ? ICON.bang : ''}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
+      ${p && tab === 'checklist' ? `<div class="tagbar">
+        <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
+        ${CUR.ckNames.map(n => `<button class="tchip ${CUR.ckTag === n ? 'on' : ''}" data-act="cktag" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
+        ${!CUR.ckNames.length ? '<span class="muted small" style="align-self:center">Tag checklist items to filter them here</span>' : ''}
+      </div>` : tab === 'crew' ? `<div class="tagbar">
+        <button class="tchip ${!CUR.teamTag ? 'on' : ''}" data-act="teamtag" data-id="">All</button>
+        ${CUR.teamTags.map(t => `<button class="tchip ${CUR.teamTag === t.id ? 'on' : ''}" data-act="teamtag" data-id="${t.id}">${esc(t.name)}</button>`).join('')}
+      </div>` : p && tab === 'schedule' ? `<div class="tagbar spacer"><span class="muted small">Tap the timeline to add a block · hold one to move it</span></div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
+        <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
+        ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-tagid="${t.id}">${esc(t.name)}</button>`).join('')}
+        ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
         <button class="tchip add" data-act="tag-add">${ICON.plus}Tag</button>
         ${CUR.tag ? `<button class="tchip edit" data-act="tag-edit" aria-label="Edit tag">${ICON.edit}</button>` : ''}
       </div>` : ''}
-      ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${k === 'notes' && openTodoCount(job, s) ? ICON.bang : ''}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
       ${content}
-      ${tab === 'schedule' ? '' : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : 'Tap to strike out · long-press to edit'}</p>`}`;
+      ${tab === 'schedule' ? '' : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
 
     ACT = {
       back: () => go(`/job/${job.id}`),
       prevday: () => prevD && go(`/job/${job.id}/day/${prevD}`),
       nextday: () => nextD && go(`/job/${job.id}/day/${nextD}`),
-      tab: el => { dayTab[key] = el.dataset.k; rerender(); window.scrollTo(0, 0); },
+      tab: el => { dayTab[key] = el.dataset.k; rerender(); },
       toggle: el => {
         const it = listRef(job, el.dataset.path).find(i => i.id === el.dataset.id);
         if (it) { it.done = !it.done; save(); rerender(); }
@@ -1046,18 +1777,150 @@
       'sched-edit': (el, e) => { e.stopPropagation(); schedSheet(`day|${s}|schedule`, el.dataset.id); },
     };
     ACT['edit-dl'] = () => phaseEditor(job, dl);
-    ACT.tag = el => { selTag[selKey] = el.dataset.id || null; rerender(); };
+    ACT['edit-phase'] = () => phaseEditor(job, p);
+    ACT.cktag = el => { ckSel[ckKey] = el.dataset.n || null; rerender(); };
+    ACT.teamtag = el => { teamSel[ckKey] = el.dataset.id || null; rerender(); };
+    ACT['ck-tag'] = (el, e) => {
+      e.stopPropagation();
+      const k = el.dataset.kind;
+      const it = k === 'others' ? listRef(job, `day|${s}|checklist`).find(x => x.id === el.dataset.id) : listRef(job, `ws|job|${k}`).find(x => x.id === el.dataset.id);
+      ckTagSheet(job, s, k, it);
+    };
+    ACT['ck-days'] = (el, e) => { e.stopPropagation(); ckDaysSheet(job, s, listRef(job, `day|${s}|checklist`).find(x => x.id === el.dataset.id)); };
+    ACT['sched-card'] = (el, e) => { e.stopPropagation(); schedCard(job, s, el.dataset.id); };
+    if (tab === 'schedule') bindSchedDrag(job, s);
+    ACT['dl-done'] = (el, e) => { e.stopPropagation(); dlAny.done = !dlAny.done; save(); rerender(); if (dlAny.done) toast('Marked as submitted'); };
+    ACT.attach = el => attachSheet(job, s, (el.dataset.kinds || 'contacts,gear,assets').split(','));
+    ACT['auto-toggle'] = el => {
+      const it = listRef(job, `ws|job|${el.dataset.kind}`).find(x => x.id === el.dataset.id);
+      if (!it) return;
+      (it.checked ||= {})[s] = !it.checked[s];
+      save(); rerender();
+    };
+    ACT.folder = () => go(`/job/${job.id}/assets`);
+    const folderItem = el => listRef(job, `ws|job|${el.dataset.kind}`).find(x => x.id === el.dataset.id);
+    ACT.detach = (el, e) => { e.stopPropagation(); const it = folderItem(el); if (it) removeSheet(job, el.dataset.kind, it, s); };
+    ACT['auto-info'] = (el, e) => { e.stopPropagation(); itemCard(job, el.dataset.kind, folderItem(el)); };
+    ACT['auto-days'] = (el, e) => { e.stopPropagation(); daysEditSheet(job, el.dataset.kind, folderItem(el)); };
+    ACT['crew-edit'] = (el, e) => { e.stopPropagation(); folderItemSheet(job, el.dataset.kind || 'contacts', listRef(job, `ws|job|${el.dataset.kind || 'contacts'}`).find(x => x.id === el.dataset.id)); };
+    ACT['crew-card'] = (el, e) => { if (e.target.closest('a')) return; itemCard(job, 'contacts', listRef(job, 'ws|job|contacts').find(x => x.id === el.dataset.id)); };
+    ACT['auto-edit'] = (el, e) => {
+      e.stopPropagation();
+      if (el.dataset.kind === 'gear') folderItemSheet(job, 'gear', listRef(job, 'ws|job|gear').find(x => x.id === el.dataset.id));
+      else assetSheet('ws|job|assets', el.dataset.id);
+    };
+    ACT['crew-edit-old'] = el => folderItemSheet(job, el.dataset.kind, listRef(job, `ws|job|${el.dataset.kind}`).find(x => x.id === el.dataset.id));
+    ACT.tag = el => { selTag[selKey] = el.dataset.id || null; sbSel[ckKey] = null; rerender(); };
+    ACT.sbtag = el => { sbSel[ckKey] = sbSel[ckKey] === el.dataset.id && CUR.sb ? null : el.dataset.id; selTag[selKey] = null; dayTab[key] = 'shotlist'; rerender(); };
+    ACT['open-board'] = el => go(`/job/${job.id}/board/${el.dataset.id}`);
+    ACT['send-frames'] = () => sendFramesSheet(job, s);
+    if (p) bindTagDrag(job, p, s);
     ACT['tag-add'] = () => tagSheet(job, p, s, null);
     ACT['tag-edit'] = () => tagSheet(job, p, s, p.tags.find(t => t.id === CUR.tag));
   }
 
   /* ---------- Tags ---------- */
+  // Tag chips: hold to pick up, drag sideways to reorder; hold and let go to edit or delete
+  function bindTagDrag(job, p, s) {
+    const bar = app.querySelector('.tagbar');
+    if (!bar) return;
+    let chip = null, timer = null, start = null, dragging = false, moved = false;
+    const swallowClick = () => {
+      const stop = e => { e.stopPropagation(); e.preventDefault(); document.removeEventListener('click', stop, true); };
+      document.addEventListener('click', stop, true);
+      setTimeout(() => document.removeEventListener('click', stop, true), 400);
+    };
+    bar.addEventListener('pointerdown', e => {
+      const c = e.target.closest('[data-tagid]');
+      if (!c) return;
+      chip = c; start = [e.clientX, e.clientY]; dragging = moved = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        dragging = true;
+        chip.classList.add('dragging'); bar.classList.add('sorting');
+        try { chip.setPointerCapture(e.pointerId); } catch (err) {}
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 380);
+    });
+    bar.addEventListener('pointermove', e => {
+      if (!chip) return;
+      if (!dragging) { if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 10) { clearTimeout(timer); chip = null; } return; }
+      const others = [...bar.querySelectorAll('[data-tagid]')].filter(x => x !== chip);
+      for (const o of others) {
+        const r = o.getBoundingClientRect(), mid = r.left + r.width / 2;
+        const before = chip.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_PRECEDING;
+        if (before && e.clientX < mid) { bar.insertBefore(chip, o); moved = true; break; }
+        if (!before && e.clientX > mid) { bar.insertBefore(chip, o.nextSibling); moved = true; break; }
+      }
+    });
+    bar.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
+    const end = () => {
+      clearTimeout(timer);
+      if (!chip) return;
+      const c = chip; chip = null;
+      if (!dragging) return;
+      dragging = false;
+      c.classList.remove('dragging'); bar.classList.remove('sorting');
+      swallowClick();
+      if (moved) {
+        const order = [...bar.querySelectorAll('[data-tagid]')].map(x => x.dataset.tagid);
+        const dayTags = tagsOn(job, s, p);
+        const slots = dayTags.map(t => p.tags.indexOf(t)).sort((a, b) => a - b);
+        const byId = Object.fromEntries(dayTags.map(t => [t.id, t]));
+        slots.forEach((slot, k) => { p.tags[slot] = byId[order[k]]; });
+        save(); rerender();
+      } else {
+        tagActions(job, p, s, p.tags.find(t => t.id === c.dataset.tagid));
+      }
+    };
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+    bar.addEventListener('contextmenu', e => { if (e.target.closest('[data-tagid]')) e.preventDefault(); });
+  }
+
+  // long-press on a tag chip: quick Edit / Delete
+  function tagActions(job, p, s, tag) {
+    if (!tag) return;
+    sheet(`<h2 class="sh-title">${esc(tag.name)}</h2><p class="sh-sub">${fmtRange(...tagSpan(p, tag))}</p>
+      <button class="menu-item" id="te">${ICON.edit}<span class="grow">Edit tag</span></button>
+      <button class="menu-item danger" id="td">${ICON.trash}<span class="grow">Delete tag</span></button>`, el => {
+      el.querySelector('#te').onclick = () => tagSheet(job, p, s, tag);
+
+      el.querySelector('#td').onclick = () => deleteTagSheet(job, p, tag);
+    });
+  }
+  // every list in this phase (shared + its days) holding items with this tag
+  function taggedLists(job, p, id) {
+    const out = [];
+    const scan = box => box && Object.values(box).forEach(v => { if (Array.isArray(v) && v.some(i => i && i.tag === id)) out.push(v); });
+    scan(job.ws && job.ws[p.id]);
+    for (let d = p.start; d <= p.end; d = addDays(d, 1)) scan(job.days && job.days[d]);
+    return out;
+  }
+  function deleteTagSheet(job, p, tag) {
+    const lists = taggedLists(job, p, tag.id);
+    const n = lists.reduce((a, l) => a + l.filter(i => i.tag === tag.id).length, 0);
+    const done = () => { p.tags = p.tags.filter(t => t !== tag); save(); closeSheet(); rerender(); };
+    sheet(`<h2 class="sh-title">Delete "${esc(tag.name)}"?</h2>
+      <p class="sh-sub">${n ? `${n} item${n > 1 ? 's are' : ' is'} tagged with it (notes, assets, to-dos and more).` : 'Nothing is tagged with it yet.'}</p>
+      <button class="btn danger block" id="only">${ICON.tag}Delete tag only${n ? ', keep items' : ''}</button>
+      ${n ? `<button class="btn danger block" id="all">${ICON.trash}Delete tag and its ${n} item${n > 1 ? 's' : ''}</button>` : ''}
+      <button class="btn ghost block" id="no">Cancel</button>`, el => {
+      el.querySelector('#only').onclick = () => { stripTag(job, p, tag.id); done(); };
+      if (n) el.querySelector('#all').onclick = () => {
+        lists.forEach(l => { for (let i = l.length - 1; i >= 0; i--) if (l[i].tag === tag.id) l.splice(i, 1); });
+        done();
+      };
+      el.querySelector('#no').onclick = closeSheet;
+    });
+  }
   function stripTag(job, p, id) {
     const clear = box => box && Object.values(box).forEach(v => Array.isArray(v) && v.forEach(i => { if (i && i.tag === id) delete i.tag; }));
     clear(job.ws && job.ws[p.id]);
     for (let d = p.start; d <= p.end; d = addDays(d, 1)) clear(job.days && job.days[d]);
   }
   function itemTagSheet(path, id) {
+    if (CUR.folder || path.startsWith('ws|job|')) return folderItemTagSheet(path, id);
     const job = CUR.job, p = CUR.phase;
     const it = p && listRef(job, path).find(x => x.id === id);
     if (!it) return;
@@ -1127,25 +1990,132 @@
         save(); closeSheet(); rerender();
       };
       tv.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#sv').click(); });
-      if (tag) el.querySelector('#del').onclick = () => confirmSheet('Delete this tag?', `"${tag.name}" comes off the calendar. Its notes, assets and to-dos stay, untagged.`, 'Delete tag', () => {
-        stripTag(job, p, tag.id);
-        p.tags = p.tags.filter(t => t !== tag);
-        save(); rerender();
-      });
+      if (tag) el.querySelector('#del').onclick = () => deleteTagSheet(job, p, tag);
       if (!tag) setTimeout(() => tv.focus(), 250);
     });
   }
   // tag picker used in item / asset editors
   function tagPicker(cur) {
-    const p = CUR.phase;
-    if (!p || !(p.tags || []).length) return '';
-    return `<label class="f">Tag</label><div class="chips" id="tagpick">${[{ id: '', name: 'None' }, ...p.tags].map(t => `<button type="button" class="chip ${(cur || '') === t.id ? 'on' : ''}" data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div>`;
+    const tags = curTags();
+    if (!tags.length) return '';
+    return `<label class="f">Tag</label><div class="chips" id="tagpick">${[{ id: '', name: 'None' }, ...tags].map(t => `<button type="button" class="chip ${(cur || '') === t.id ? 'on' : ''}" data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div>`;
   }
   function bindTagPicker(el, set) {
     el.querySelectorAll('#tagpick .chip').forEach(c => c.onclick = () => {
       set(c.dataset.t || null);
       el.querySelectorAll('#tagpick .chip').forEach(x => x.classList.toggle('on', x === c));
     });
+  }
+
+  // Schedule block overview, with checklist items to have ready for it
+  function schedCard(job, s, id) {
+    const b = listRef(job, `day|${s}|schedule`).find(x => x.id === id);
+    if (!b) return;
+    b.items ||= [];
+    const castOn = () => onDay(job, 'contacts', s).filter(c => isCast(c) || isExtra(c));
+    const all = () => [
+      ...onDay(job, 'gear', s).map(i => ({ key: `gear:${i.id}`, name: i.name, cat: 'Gear' })),
+      ...onDay(job, 'assets', s).map(i => ({ key: `assets:${i.id}`, name: i.name, cat: 'Assets' })),
+      ...listRef(job, `day|${s}|checklist`).map(i => ({ key: `others:${i.id}`, name: i.text, cat: 'Others' })),
+      ...castOn().map(i => ({ key: `contacts:${i.id}`, name: i.name, cat: isExtra(i) && !isCast(i) ? 'Extra' : 'Cast', id: i.id })),
+    ];
+    const isPerson = x => x.cat === 'Cast' || x.cat === 'Extra';
+    const label = x => `<span class="nm1">${esc(x.name)}</span>${!isPerson(x) ? `<span class="catp">${x.cat}</span>` : x.cat === 'Extra' ? '<span class="catp">Extra</span>' : ''}`;
+    const attached = () => b.items.map(k => all().find(x => x.key === k)).filter(Boolean);
+    const rowV = x => `<div class="pk static"><span class="grow" ${isPerson(x) ? `data-card="${x.id}"` : ''}>${label(x)}</span><button class="ibtn" data-rm="${x.key}" aria-label="Remove">${ICON.close}</button></div>`;
+    const rowP = x => `<button class="pk ${b.items.includes(x.key) ? 'on' : ''}" data-k="${x.key}"><span class="tk">${b.items.includes(x.key) ? ICON.check : ''}</span><span class="grow">${label(x)}</span></button>`;
+    const cols = (rowFn, arr, emptyI, emptyC) => `<div class="pcols">
+      <div class="pcol"><h5>Items</h5>${arr.filter(x => !isPerson(x)).map(rowFn).join('') || `<p class="muted small">${emptyI}</p>`}</div>
+      <div class="pcol"><h5>Cast</h5>${arr.filter(isPerson).map(rowFn).join('') || `<p class="muted small">${emptyC}</p>`}</div></div>`;
+    const view = () => cols(rowV, attached(), 'None yet', 'None yet');
+    const pick = () => cols(rowP, all(), 'Checklist is empty', 'No cast on this day');
+    sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button></div>
+      ${b.start ? `<p class="card-line">${ICON.clock}${b.start}${b.end ? ` – ${b.end}` : ''}</p>` : ''}
+      ${b.loc ? `<p class="card-line">${ICON.pin}${esc(b.loc)}</p>` : ''}
+      ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
+      ${(() => {
+        const fr = (b.shots || []).map(fid => { const bd = boardsOf(job).find(x => x.frames.some(f => f.id === fid)); return bd ? [bd, bd.frames.find(f => f.id === fid)] : null; }).filter(Boolean);
+        return fr.length ? `<label class="f">Shots</label><div class="pcol">${fr.map(([bd, f]) => { const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
+      })()}
+      ${b.note ? `<p class="card-note">${esc(b.note)}</p>` : ''}
+      <div id="vw"><button type="button" class="fold" id="hrf">${ICON.right}<span>Have ready <span class="opt">${b.items.length ? `· ${b.items.length}` : ''}</span></span></button><div id="hrb" style="display:none"><div id="att">${view()}</div>
+        <button class="btn block" id="add">${ICON.plus}Item / Cast</button></div></div>
+      <div id="pk" style="display:none"><label class="f">Add to this block</label><div id="pick">${pick()}</div>
+        <button class="btn primary block" id="done">Done</button></div>`, el => {
+      const paint = () => {
+        el.querySelector('#att').innerHTML = view(); el.querySelector('#pick').innerHTML = pick();
+        el.querySelectorAll('#att [data-rm]').forEach(x => x.onclick = () => { b.items = b.items.filter(k => k !== x.dataset.rm); save(); paint(); });
+        el.querySelectorAll('#att [data-card]').forEach(x => x.onclick = () => itemCard(job, 'contacts', listRef(job, 'ws|job|contacts').find(c => c.id === x.dataset.card)));
+        el.querySelectorAll('#pick [data-k]').forEach(x => x.onclick = () => {
+          const k = x.dataset.k;
+          b.items = b.items.includes(k) ? b.items.filter(y => y !== k) : [...b.items, k];
+          save(); paint();
+        });
+      };
+      paint();
+      el.querySelector('#hrf').onclick = () => { const hb = el.querySelector('#hrb'), o = hb.style.display === 'none'; hb.style.display = o ? '' : 'none'; el.querySelector('#hrf').classList.toggle('open', o); };
+      el.querySelector('#add').onclick = () => { el.querySelector('#vw').style.display = 'none'; el.querySelector('#pk').style.display = ''; };
+      el.querySelector('#done').onclick = () => { el.querySelector('#pk').style.display = 'none'; el.querySelector('#vw').style.display = ''; };
+      el.querySelector('#ed').onclick = () => schedSheet(`day|${s}|schedule`, b.id);
+      el.querySelectorAll('[data-tick]').forEach(x => x.onclick = () => {
+        const f = allFrames(job).find(y => y.id === x.dataset.tick), li = f && linkedItem(job, f);
+        if (!li) { toast('This scene isn’t on this day’s shotlist.'); return; }
+        li.done = !li.done; save();
+        x.classList.toggle('on', li.done); x.innerHTML = li.done ? ICON.check : ''; x.parentNode.classList.toggle('done', li.done);
+      });
+      el.querySelectorAll('[data-shot]').forEach(x => x.onclick = () => { const bd = boardsOf(job).find(y => y.frames.some(f => f.id === x.dataset.shot)); frameCard(job, bd, bd.frames.find(f => f.id === x.dataset.shot)); });
+    });
+    sheetRoot.querySelector('.backdrop').onclick = () => { closeSheet(); rerender(); };
+  }
+
+  // Schedule: hold a block, then drag up or down to change its time (15-minute steps)
+  function bindSchedDrag(job, s) {
+    const lane = app.querySelector('.tl .lane');
+    if (!lane) return;
+    const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const fmt = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+    let blk = null, timer = null, y0 = 0, top0 = 0, dragging = false, delta = 0;
+    lane.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.tl-b');
+      if (!b || e.target.closest('a')) return;
+      blk = b; y0 = e.clientY; top0 = parseFloat(b.style.top); dragging = false; delta = 0;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        dragging = true; blk.classList.add('dragging');
+        try { blk.setPointerCapture(e.pointerId); } catch (err) {}
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 380);
+    });
+    lane.addEventListener('pointermove', e => {
+      if (!blk) return;
+      if (!dragging) { if (Math.abs(e.clientY - y0) > 10) { clearTimeout(timer); blk = null; } return; }
+      delta = Math.round((e.clientY - y0) / HOUR_PX * 60 / 15) * 15;
+      blk.style.top = `${top0 + delta / 60 * HOUR_PX}px`;
+      const it = listRef(job, `day|${s}|schedule`).find(x => x.id === blk.dataset.id);
+      const bm = blk.querySelector('.bm .btm') || blk.querySelector('.bm');
+      if (it && bm && it.start) bm.textContent = `${fmt(Math.max(0, toMin(it.start) + delta))}${it.end ? ` – ${fmt(Math.max(0, toMin(it.end) + delta))}` : ''}`;
+    });
+    lane.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
+    const end = () => {
+      clearTimeout(timer);
+      if (!blk) return;
+      const b = blk; blk = null;
+      if (!dragging) return;
+      dragging = false; b.classList.remove('dragging');
+      const stop = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', stop, true); };
+      document.addEventListener('click', stop, true); setTimeout(() => document.removeEventListener('click', stop, true), 200);
+      const it = listRef(job, `day|${s}|schedule`).find(x => x.id === b.dataset.id);
+      if (it && it.start && delta) {
+        const st = Math.min(Math.max(0, toMin(it.start) + delta), 23 * 60 + 45);
+        const dur = it.end ? toMin(it.end) - toMin(it.start) : 0;
+        it.start = fmt(st);
+        if (it.end) it.end = fmt(Math.min(st + dur, 23 * 60 + 59));
+        save();
+      }
+      rerender();
+    };
+    lane.addEventListener('pointerup', end);
+    lane.addEventListener('pointercancel', end);
   }
 
   /* ---------- Item / asset / schedule editors ---------- */
@@ -1157,7 +2127,10 @@
     const done = () => { save(); closeSheet(); rerender(); };
     sheet(`<h2 class="sh-title">Edit</h2>
       <textarea id="tx" rows="3">${esc(it.text)}</textarea>
-      ${path.startsWith('ws|job|') ? '' : tagPicker(it.tag)}
+      ${canTag(path) ? tagPicker(it.tag) : ''}
+      ${/^day\|[^|]+\|checklist$/.test(path) ? `<label class="f">Move to</label><div class="row-btns" style="margin-top:0">
+        <button class="btn" id="mg">${ICON.box}Gear</button><button class="btn" id="ma">${ICON.folder}Assets</button></div>
+        <p class="muted small" style="margin:6px 2px 0">Moves it into the job folder, so you can add it to other days too.</p>` : ''}
       <div class="row-btns">
         <button class="btn" id="up" ${i === 0 ? 'disabled' : ''}>${ICON.up}Move up</button>
         <button class="btn" id="dn" ${i === arr.length - 1 ? 'disabled' : ''}>${ICON.down}Move down</button>
@@ -1170,28 +2143,61 @@
       el.querySelector('#up').onclick = () => { arr.splice(i, 1); arr.splice(i - 1, 0, it); done(); };
       el.querySelector('#dn').onclick = () => { arr.splice(i, 1); arr.splice(i + 1, 0, it); done(); };
       el.querySelector('#del').onclick = () => { arr.splice(i, 1); done(); };
+      const moveTo = kind => {
+        const d = path.split('|')[1];
+        if (kind === 'gear' && !isShootDay(CUR.job, d)) { toast('Gear can only go on shoot days.'); return; }
+        const rec = { id: uid(), name: (el.querySelector('#tx').value.trim() || it.text), days: [d], checked: it.done ? { [d]: true } : {} };
+        if (kind === 'assets') rec.url = '';
+        listRef(CUR.job, `ws|job|${kind}`).push(rec);
+        arr.splice(arr.indexOf(it), 1); done();
+        toast(`Moved to ${kind === 'gear' ? 'Gear' : 'Assets'}`);
+      };
+      if (el.querySelector('#mg')) { el.querySelector('#mg').onclick = () => moveTo('gear'); el.querySelector('#ma').onclick = () => moveTo('assets'); }
     });
   }
 
-  function assetSheet(path, id) {
+  function assetSheet(path, id, opts = {}) {
     const arr = listRef(CUR.job, path);
     const item = id ? arr.find(a => a.id === id) : null;
     sheet(`<h2 class="sh-title">${item ? 'Edit link' : 'Add link'}</h2>
       <label class="f">Name</label><input id="nm" placeholder="e.g. Moodboard" value="${esc(item ? item.name : '')}">
-      <label class="f">Link</label><input id="url" type="url" inputmode="url" placeholder="Paste a link" value="${esc(item ? item.url : '')}">
-      ${path.startsWith('ws|job|') ? '' : tagPicker(item ? item.tag : CUR.tag)}
+      <label class="f">Link</label><input id="url" type="url" inputmode="url" placeholder="${path === 'ws|job|assets' ? 'Paste a link (optional for physical items)' : 'Paste a link'}" value="${esc(item ? item.url : '')}">
+      ${canTag(path) ? tagPicker(item ? item.tag : CUR.tag) : ''}
+      ${path === 'ws|job|assets' ? `<div class="pv-tags" id="dchips" style="margin-top:12px"></div>
+        <button type="button" class="btn block" id="cal">${ICON.calendar}${item && (item.days || []).length ? 'Edit days' : 'Add to calendar'}</button>
+        <div class="mini" id="fdm" style="display:none"></div>` : ''}
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${item ? 'Save' : 'Add card'}</button>
       ${item ? `<a class="btn block" href="${esc(item.url)}" target="_blank" rel="noopener">${ICON.open}Open link</a><button class="btn danger block" id="del">${ICON.trash}Delete</button>` : ''}`, el => {
       let tg = item ? item.tag || null : CUR.tag;
       bindTagPicker(el, v => { tg = v; });
+      let days = [...((item && item.days) || opts.days || [])];
+      const isFolder = path === 'ws|job|assets';
+      if (isFolder) {
+        const job = CUR.job, box = el.querySelector('#fdm'), chips = el.querySelector('#dchips');
+        const paint = () => { chips.innerHTML = [...days].sort().map(d => `<span class="tchip static">${esc(fmtDay(d))}</span>`).join(''); };
+        paint();
+        let mc = null;
+        el.querySelector('#cal').onclick = () => {
+          const open = box.style.display === 'none';
+          box.style.display = open ? '' : 'none';
+          if (open && !mc) mc = mountMini(box, {
+            job, ym: (days[0] || jobSpan(job)?.[0] || today()).slice(0, 7),
+            color: () => colorOf(job, 'shoot'), range: () => [null, null], sel: d => days.includes(d),
+            hint: () => 'Tap the days you need this. It goes on that day’s checklist.',
+            pick: d => { days = days.includes(d) ? days.filter(x => x !== d) : [...days, d]; paint(); },
+          });
+        };
+      }
       el.querySelector('#sv').onclick = () => {
         const url = normUrl(el.querySelector('#url').value);
-        if (!url) { el.querySelector('#err').textContent = 'Paste a link first.'; return; }
+        if (!url && !isFolder) { el.querySelector('#err').textContent = 'Paste a link first.'; return; }
         const name = el.querySelector('#nm').value.trim() || domainOf(url);
+        if (!name) { el.querySelector('#err').textContent = 'Give it a name.'; return; }
         const rec = item || { id: uid() };
         Object.assign(rec, { name, url });
-        if (tg && !path.startsWith('ws|job|')) rec.tag = tg; else delete rec.tag;
+        if (isFolder) rec.days = [...days].sort();
+        if (tg && canTag(path)) rec.tag = tg; else delete rec.tag;
         if (!item) arr.push(rec);
         save(); closeSheet(); rerender();
       };
@@ -1200,30 +2206,106 @@
     });
   }
 
+  // locations used on this job (scenes + time blocks), most recent first
+  const locsOf = job => (job.locs ||= []);
+  function useLoc(job, v) {
+    if (!v) return;
+    const a = locsOf(job), i = a.findIndex(x => x.toLowerCase() === v.toLowerCase());
+    if (i > -1) a.splice(i, 1);
+    a.unshift(v); if (a.length > 12) a.length = 12;
+  }
+  const locField = (job, val) => `<label class="f">Location</label>
+      <div class="add-row locin">${ICON.pin}<input id="loc" placeholder="e.g. Kitchen, Living room" value="${esc(val || '')}" autocomplete="off"></div>
+      ${locsOf(job).length ? `<div class="recent"><span class="muted small">Recently used</span><div class="chips" id="locs">${locsOf(job).map(l => `<button type="button" class="chip sm" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div></div>` : ''}`;
+  function bindLoc(el, onPick) {
+    const inp = el.querySelector('#loc');
+    const mark = () => el.querySelectorAll('#locs [data-l]').forEach(c => c.classList.toggle('on', c.dataset.l.toLowerCase() === inp.value.trim().toLowerCase()));
+    el.querySelectorAll('#locs [data-l]').forEach(c => c.onclick = () => { inp.value = inp.value.trim().toLowerCase() === c.dataset.l.toLowerCase() ? '' : c.dataset.l; mark(); onPick && onPick(inp.value); });
+    inp.addEventListener('input', () => { mark(); onPick && onPick(inp.value.trim()); });
+    mark();
+  }
+
   function schedSheet(path, id, hour) {
-    const arr = listRef(CUR.job, path);
+    const job = CUR.job, s = path.split('|')[1];
+    const arr = listRef(job, path);
     const item = id ? arr.find(b => b.id === id) : null;
     const st = item ? item.start || '' : `${pad(hour)}:00`;
     const en = item ? item.end || '' : `${pad(Math.min(hour + 1, 23))}:00`;
+    let shots = item ? [...(item.shots || [])] : [];
+    const bOn = boardsOn(job, s);
+    const dayScenes = bOn.flatMap(b => b.frames.filter(f => f.day === s));
+    const dayLocs = [...new Set(dayScenes.map(f => f.loc).filter(Boolean))];
+    const elsewhere = fid => arr.find(x => x !== item && (x.shots || []).includes(fid));
+    let filt = '';
+    const hasNote = !!(item && item.note);
+    const shotList = () => {
+      const pills = dayLocs.length ? `<div class="chips shf">${['', ...dayLocs].map(l => `<button type="button" class="chip sm ${filt === l ? 'on' : ''}" data-fl="${esc(l)}">${l ? `${ICON.pin}${esc(l)}` : 'All'}</button>`).join('')}</div>` : '';
+      const groups = bOn.map(b => {
+        const fr = b.frames.filter(f => f.day === s && (!filt || f.loc === filt));
+        if (!fr.length) return '';
+        return `<div class="shg" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</div>` + fr.map(f => {
+          const on = shots.includes(f.id), other = !on && elsewhere(f.id);
+          return `<button type="button" class="shk ${on ? 'on' : ''} ${other ? 'taken' : ''}" data-f="${f.id}">
+            <span class="tk">${on ? ICON.check : ''}</span>
+            <span class="grow">${b.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}${f.loc && !filt ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>
+            ${other ? `<span class="muted small">${esc(other.start || other.title || 'other')} block</span>` : f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ''}</button>`;
+        }).join('');
+      }).join('');
+      return pills + (groups || '<p class="muted small">No scenes here for that location.</p>');
+    };
+    const shotLabel = () => `Shots from storyboard <span class="opt">${shots.length ? `· ${shots.length} picked` : 'optional'}</span>`;
     sheet(`<h2 class="sh-title">${item ? 'Edit block' : 'Add to schedule'}</h2>
-      <label class="f">What</label><input id="tt" placeholder="e.g. Call time, Scene 3, Lunch" value="${esc(item ? item.title : '')}">
+      <label class="f">Name</label><input id="tt" placeholder="e.g. Scene 3, Lunch, Call time" value="${esc(item ? item.title : '')}">
       <div class="two">
         <div><label class="f">Start</label><input type="time" id="st" value="${st}"></div>
         <div><label class="f">End</label><input type="time" id="en" value="${en}"></div>
       </div>
-      <label class="f">Location link</label><input id="lk" type="url" inputmode="url" placeholder="Optional, e.g. Google Maps link" value="${esc(item ? item.link || '' : '')}">
-      <label class="f">Notes</label><textarea id="nt" rows="2" placeholder="Optional">${esc(item ? item.note || '' : '')}</textarea>
+      ${locField(job, item ? item.loc : '')}
+      <label class="f">Link</label><input id="lk" type="url" inputmode="url" placeholder="Map or venue link (optional)" value="${esc(item ? item.link || '' : '')}">
+      ${dayScenes.length ? `<button type="button" class="fold ${shots.length ? 'open' : ''}" id="shf">${ICON.right}<span>${shotLabel()}</span></button>
+      <div id="shl" style="${shots.length ? '' : 'display:none'}"></div>` : ''}
+      <button type="button" class="fold ${hasNote ? 'open' : ''}" id="nf">${ICON.right}Notes</button>
+      <textarea id="nt" rows="2" placeholder="Optional" style="${hasNote ? '' : 'display:none'}">${esc(item ? item.note || '' : '')}</textarea>
       <button class="btn primary block" id="sv">${item ? 'Save' : 'Add block'}</button>
       ${item ? `<button class="btn danger block" id="del">${ICON.trash}Delete</button>` : ''}`, el => {
+      const box = el.querySelector('#shl');
+      const paint = () => {
+        if (!box) return;
+        box.innerHTML = shotList();
+        el.querySelector('#shf span').innerHTML = shotLabel();
+        box.querySelectorAll('[data-fl]').forEach(c => c.onclick = () => { filt = c.dataset.fl; paint(); });
+        box.querySelectorAll('[data-f]').forEach(c => c.onclick = () => {
+          const fid = c.dataset.f;
+          shots = shots.includes(fid) ? shots.filter(x => x !== fid) : [...shots, fid];
+          paint();
+        });
+      };
+      const matchLoc = v => { const m = dayLocs.find(l => l.toLowerCase() === (v || '').toLowerCase()); filt = m || ''; };
+      matchLoc(item && item.loc);
+      paint();
+      bindLoc(el, v => { matchLoc(v); paint(); });
+      if (box) el.querySelector('#shf').onclick = () => {
+        const o = box.style.display === 'none';
+        box.style.display = o ? '' : 'none'; el.querySelector('#shf').classList.toggle('open', o);
+      };
+      el.querySelector('#nf').onclick = () => {
+        const nt = el.querySelector('#nt'), o = nt.style.display === 'none';
+        nt.style.display = o ? '' : 'none'; el.querySelector('#nf').classList.toggle('open', o); if (o) nt.focus();
+      };
       el.querySelector('#sv').onclick = () => {
         const data = {
           title: el.querySelector('#tt').value.trim(),
           start: el.querySelector('#st').value,
           end: el.querySelector('#en').value,
+          loc: el.querySelector('#loc').value.trim(),
           link: normUrl(el.querySelector('#lk').value),
           note: el.querySelector('#nt').value.trim(),
+          shots,
         };
-        if (!data.title && !data.note) { el.querySelector('#tt').focus(); return; }
+        if (!data.title && !data.note && !shots.length) { el.querySelector('#tt').focus(); return; }
+        // a scene lives in one block per day: picking it here takes it off the other
+        arr.forEach(x => { if (x !== item && x.shots) x.shots = x.shots.filter(f => !shots.includes(f)); });
+        useLoc(job, data.loc);
         if (item) Object.assign(item, data); else arr.push({ id: uid(), ...data });
         save(); closeSheet(); rerender();
       };
@@ -1235,7 +2317,19 @@
   /* =========================================================
      STORYBOARD
      ========================================================= */
-  const boardFilter = {};
+  const SB_COLORS = ['#8E7CC3', '#4FA3A5', '#C9973B', '#C46B8F', '#6C8A3A', '#5B7FA6'];
+  // a job can hold several storyboards (one per video); each has its own frames
+  function boardsOf(job) {
+    if (!job.boards) {
+      job.boards = [];
+      if ((job.board || []).length) job.boards.push({ id: uid(), name: 'Storyboard 1', color: SB_COLORS[0], frames: job.board });
+      job.board = [];
+    }
+    job.boards.forEach(b => { b.frames ||= []; b.color ||= SB_COLORS[0]; });
+    return job.boards;
+  }
+  const allFrames = job => boardsOf(job).flatMap(b => b.frames);
+  const boardsOn = (job, s) => boardsOf(job).filter(b => b.frames.some(f => f.day === s));
   function shootDays(job) {
     const out = [];
     sortPhases(job).filter(p => p.type === 'shoot').forEach(p => { for (let d = p.start; d <= p.end; d = addDays(d, 1)) out.push(d); });
@@ -1252,68 +2346,294 @@
   function normalizeBoard(job) {
     const shoots = new Set(shootDays(job));
     let changed = false;
-    (job.board ||= []).forEach(f => {
+    allFrames(job).forEach(f => {
       if (!f.day) return;
       const item = linkedItem(job, f);
       if (!shoots.has(f.day) || !item) {
         if (item) { const arr = job.days[f.day].shotlist; arr.splice(arr.indexOf(item), 1); }
-        f.day = null; f.itemId = null; changed = true;
+        f.day = null; f.itemId = null; f.tag = null; changed = true;
       }
     });
     if (changed) save();
   }
-  function assignFrame(job, f, day) {
+  function assignFrame(job, f, day, tag) {
     const old = linkedItem(job, f);
     if (f.day && f.day !== day && old) { const arr = job.days[f.day].shotlist; arr.splice(arr.indexOf(old), 1); f.itemId = null; }
     if (day && day !== f.day) {
       const item = { id: uid(), text: frameText(f), done: false, sb: f.id };
+      if (tag) item.tag = tag;
       listRef(job, `day|${day}|shotlist`).push(item);
       f.itemId = item.id;
-    } else if (day && old) old.text = frameText(f);
+    } else if (day && old) { old.text = frameText(f); if (tag) old.tag = tag; else delete old.tag; }
     f.day = day || null;
+    f.tag = day && tag ? tag : null;
     if (!day) f.itemId = null;
   }
+  // a free date picked for a frame becomes a shoot day (joining a neighbouring shoot phase)
+  function ensureShootDay(job, day) {
+    if (!day || phaseAt(job, day)) return;
+    const before = job.phases.find(p => p.type === 'shoot' && addDays(p.end, 1) === day);
+    const after = job.phases.find(p => p.type === 'shoot' && addDays(p.start, -1) === day);
+    if (before && after) { before.end = after.end; job.phases.splice(job.phases.indexOf(after), 1); if (job.ws) delete job.ws[after.id]; }
+    else if (before) before.end = day;
+    else if (after) after.start = day;
+    else job.phases.push({ id: uid(), type: 'shoot', start: day, end: day, label: '' });
+    sortPhases(job);
+  }
+  const shootTagsOn = (job, d) => { const p = phaseAt(job, d); return p && p.type === 'shoot' ? tagsOn(job, d, p) : []; };
+  const tagNameOn = (job, d, id) => { const t = shootTagsOn(job, d).find(x => x.id === id); return t ? t.name : ''; };
   function boardRow(job) {
     normalizeBoard(job);
-    const n = (job.board || []).length;
+    const n = boardsOf(job).length;
     return `<div class="sb-pill-wrap"><button class="sb-pill" data-act="board">${ICON.board}Storyboard${n ? `<span class="count">${n}</span>` : ''}</button></div>`;
   }
+  const boardCard = (b, attr) => {
+    const cover = b.frames.find(f => f.img), on = b.frames.filter(f => f.day).length;
+    return `<button class="sbcard" ${attr}>
+      <span class="sbcover" style="background:${tint(b.color)};color:${b.color}">${cover ? `<img src="${cover.img}" alt="">` : ICON.board}</span>
+      <span class="sbname"><i class="dot" style="background:${b.color}"></i><span>${esc(b.name)}</span></span>
+      <span class="sbmeta">${b.frames.length} scene${b.frames.length === 1 ? '' : 's'}${on ? ` · ${on} on shoot days` : ''}</span></button>`;
+  };
 
-  function renderBoard(job) {
+  function renderBoards(job) {
     normalizeBoard(job);
-    const frames = job.board;
-    const days = shootDays(job);
-    let flt = boardFilter[job.id] || 'all';
-    if (flt !== 'all' && flt !== 'none' && !days.includes(flt)) flt = 'all';
-    const shown = frames.filter(f => flt === 'all' ? true : flt === 'none' ? !f.day : f.day === flt);
-    const shootC = colorOf(job, 'shoot');
-    const chip = (k, label, n) => `<button class="chip ${flt === k ? 'on' : ''}" data-act="flt" data-k="${k}">${esc(label)}<span class="muted">${n}</span></button>`;
-    const chips = frames.length ? `<div class="fchips">${chip('all', 'All', frames.length)}${chip('none', 'Not assigned', frames.filter(f => !f.day).length)}${days.map(d => chip(d, dayName(job, d), frames.filter(f => f.day === d).length)).join('')}</div>` : '';
-    const rows = shown.map(f => {
-      const n = frames.indexOf(f) + 1, item = linkedItem(job, f), done = item && item.done;
-      return `<li class="frow ${done ? 'done' : ''}" data-act="frame" data-id="${f.id}">
-        <span class="no">${n}</span>
-        <span class="fb"><span class="ft">${esc(f.title || 'Untitled frame')}</span>${f.note ? `<span class="fn">${esc(f.note)}</span>` : ''}
-          <span class="fd ${f.day ? '' : 'un'}" style="${f.day ? `background:${tint(shootC)};color:${deep(shootC)}` : ''}">${done ? ICON.check : ''}${f.day ? esc(dayName(job, f.day)) : 'Not assigned'}</span></span>
-        ${f.img ? `<img class="fimg-s" src="${f.img}" alt="">` : ''}
-      </li>`;
-    }).join('');
-    const cards = rows ? `<ul class="frows">${rows}</ul>` : '';
+    const bs = boardsOf(job);
     app.innerHTML = `
-      <header class="top">
-        <button class="icon-btn" data-act="back" aria-label="Back to calendar">${ICON.back}</button>
-        <div class="grow"><h2>Storyboard</h2><div class="sub">${esc(job.name)}</div></div>
-      </header>
-      ${chips}
-      ${frames.length ? (shown.length ? cards : '<p class="muted small" style="margin:18px 16px">No frames here.</p>')
-        : `<div class="empty">${ICON.board}<strong>No frames yet</strong>Add your storyboard panels in order, then send each one to a shoot day's shotlist.</div>`}
-      <button class="fab" data-act="add">${ICON.plus}<span>Add frame</span></button>`;
+      ${jobBar(job, 'board')}
+      <div class="subbar"><h3>Storyboards</h3></div>
+      ${bs.length ? `<div class="sbgrid">${bs.map(b => boardCard(b, `data-act="open" data-id="${b.id}"`)).join('')}</div>`
+        : `<div class="empty">${ICON.board}<strong>No storyboards yet</strong>Make one for each video in this job, then send its scenes to shoot days.</div>`}
+      <button class="fab" data-act="add">${ICON.plus}<span>New storyboard</span></button>`;
     ACT = {
       back: () => go(`/job/${job.id}`),
-      flt: el => { boardFilter[job.id] = el.dataset.k; rerender(); },
-      frame: el => frameSheet(job, frames.find(f => f.id === el.dataset.id)),
-      add: () => frameSheet(job, null),
+      open: el => go(`/job/${job.id}/board/${el.dataset.id}`),
+      add: () => boardSheet(job, null),
     };
+  }
+
+  function boardSheet(job, b, after) {
+    const bs = boardsOf(job);
+    let color = b ? b.color : SB_COLORS[bs.length % SB_COLORS.length];
+    const sw = () => SB_COLORS.map(c => `<button type="button" class="sbsw ${c === color ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Colour"></button>`).join('');
+    sheet(`<h2 class="sh-title">${b ? 'Edit storyboard' : 'New storyboard'}</h2>
+      <label class="f">Name</label><input id="nm" maxlength="40" placeholder="e.g. The Second Day" value="${esc(b ? b.name : '')}">
+      <label class="f">Colour</label><div class="sbsws" id="sw">${sw()}</div>
+      <div class="err" id="err"></div>
+      <button class="btn primary block" id="sv">${b ? 'Save' : 'Add storyboard'}</button>
+      ${b ? `<button class="btn danger block" id="del">${ICON.trash}Delete storyboard</button>` : ''}`, el => {
+      const bind = () => el.querySelectorAll('#sw [data-c]').forEach(x => x.onclick = () => { color = x.dataset.c; el.querySelector('#sw').innerHTML = sw(); bind(); });
+      bind();
+      el.querySelector('#sv').onclick = () => {
+        const name = el.querySelector('#nm').value.trim();
+        if (!name) { el.querySelector('#err').textContent = 'Give it a name, e.g. the video title.'; return; }
+        let nb = b;
+        if (b) Object.assign(b, { name, color }); else { nb = { id: uid(), name, color, frames: [] }; bs.push(nb); }
+        save(); closeSheet();
+        if (after) after(nb); else if (!b) go(`/job/${job.id}/board/${nb.id}`); else rerender();
+      };
+      if (b) el.querySelector('#del').onclick = () => confirmSheet('Delete this storyboard?', `"${b.name}" and its ${b.frames.length} scene${b.frames.length === 1 ? '' : 's'} will be gone, and they come off their shoot day shotlists.`, 'Delete storyboard', () => {
+        b.frames.forEach(f => assignFrame(job, f, null)); bs.splice(bs.indexOf(b), 1); save(); go(`/job/${job.id}/board`);
+      });
+      setTimeout(() => el.querySelector('#nm').focus(), 250);
+    });
+  }
+
+  const sceneOpen = {};
+  function renderBoard(job, bid) {
+    normalizeBoard(job);
+    const b = boardsOf(job).find(x => x.id === bid);
+    if (!b) { go(`/job/${job.id}/board`); return; }
+    const frames = b.frames, shootC = colorOf(job, 'shoot');
+    const rows = frames.map((f, k) => {
+      const item = linkedItem(job, f), done = item && item.done;
+      return `<li class="frow ${done ? 'done' : ''}" data-act="frame" data-id="${f.id}">
+        <span class="no">${k + 1}</span>
+        <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}${f.note ? `<span class="fn">${esc(f.note)}</span>` : ''}</span>
+        <span class="iacts sacts">
+          <button class="ibtn ${f.img ? 'picon' : ''}" data-act="pic" data-id="${f.id}" aria-label="${f.img ? 'Picture' : 'Add a picture'}" ${f.img ? `style="background:${tint(b.color)};color:${deep(b.color)}"` : ''}>${ICON.image}</button>
+          <button class="ibtn ${f.day ? 'calon' : ''}" data-act="cal" data-id="${f.id}" aria-label="Shoot day" ${f.day ? `style="background:${tint(shootC)};color:${deep(shootC)}"` : ''}>${done ? ICON.check : ICON.calendar}${f.day ? `<span>${fmtDot(f.day)}</span>` : ''}</button>
+          <button class="ibtn" data-act="sedit" data-id="${f.id}" aria-label="Edit scene">${ICON.edit}</button>
+        </span>
+      </li>`;
+    }).join('');
+    app.innerHTML = `
+      ${jobBar(job, 'board')}
+      <div class="subbar"><h3><i class="dot hdot" style="background:${b.color}"></i>${esc(b.name)}</h3>
+        <button class="icon-btn" data-act="edit" aria-label="Edit storyboard">${ICON.edit}</button></div>
+      <div class="scene-add">
+        <button class="tchip add" data-act="scene-add" style="${sceneOpen[b.id] ? 'display:none' : ''}">${ICON.plus}Scene</button>
+        <form class="add-row" id="sform" autocomplete="off" style="${sceneOpen[b.id] ? '' : 'display:none'}"><input placeholder="Scene, e.g. Wide of the table" enterkeyhint="done"><button type="submit" aria-label="Add scene">${ICON.plus}</button></form>
+      </div>
+      ${frames.length ? `<ul class="frows sbl">${rows}</ul><p class="lp-hint">Tap a scene to view · hold and drag to reorder</p>`
+        : `<div class="empty">${ICON.board}<strong>No scenes yet</strong>Add your scenes in order, then send each one to a shoot day's shotlist.</div>`}
+      <input type="file" id="pf" accept="image/*" hidden>`;
+    const byId = el => frames.find(f => f.id === el.dataset.id);
+    let picFor = null;
+    const pf = app.querySelector('#pf');
+    pf.onchange = () => {
+      const fl = pf.files[0]; pf.value = '';
+      if (fl && picFor) compressImage(fl).then(d => { picFor.img = d; save(); rerender(); }).catch(() => toast("Couldn't read that image."));
+    };
+    const sf = app.querySelector('#sform');
+    sf.onsubmit = e => {
+      e.preventDefault();
+      const v = sf.querySelector('input').value.trim();
+      if (!v) return;
+      frames.push({ id: uid(), title: v, note: '', img: '', day: null, itemId: null });
+      save(); rerender();
+      const i = app.querySelector('#sform input'); if (i) i.focus();
+    };
+    if (sceneOpen[b.id]) setTimeout(() => { const i = app.querySelector('#sform input'); if (i && document.activeElement !== i) i.focus(); }, 0);
+    sf.querySelector('input').addEventListener('blur', () => setTimeout(() => {
+      if (!app.querySelector('#sform') || app.querySelector('#sform input') === document.activeElement) return;
+      if (!app.querySelector('#sform input').value.trim()) { sceneOpen[b.id] = false; app.querySelector('#sform').style.display = 'none'; app.querySelector('[data-act=scene-add]').style.display = ''; }
+    }, 150));
+    ACT = {
+      back: () => go(`/job/${job.id}/board`),
+      edit: () => boardSheet(job, b),
+      frame: el => frameCard(job, b, byId(el)),
+      'scene-add': () => { sceneOpen[b.id] = true; app.querySelector('[data-act=scene-add]').style.display = 'none'; sf.style.display = ''; sf.querySelector('input').focus(); },
+      pic: (el, e) => { e.stopPropagation(); const f = byId(el); if (f.img) frameCard(job, b, f); else { picFor = f; pf.click(); } },
+      cal: (el, e) => { e.stopPropagation(); frameDaySheet(job, b, byId(el), true); },
+      sedit: (el, e) => { e.stopPropagation(); frameSheet(job, b, byId(el)); },
+    };
+    bindFrameDrag(job, b);
+  }
+
+  // frames: hold, then drag up or down to reorder
+  function bindFrameDrag(job, b) {
+    const ul = app.querySelector('.frows.sbl');
+    if (!ul) return;
+    let li = null, timer = null, y0 = 0, base = 0, dragging = false;
+    const place = y => { li.style.transform = `translateY(${y - y0 - (li.offsetTop - base)}px)`; };
+    ul.addEventListener('pointerdown', e => {
+      const r = e.target.closest('.frow');
+      if (!r || e.target.closest('.ibtn')) return;
+      li = r; y0 = e.clientY; base = r.offsetTop; dragging = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        dragging = true; li.classList.add('dragging');
+        try { li.setPointerCapture(e.pointerId); } catch (err) {}
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 380);
+    });
+    ul.addEventListener('pointermove', e => {
+      if (!li) return;
+      if (!dragging) { if (Math.abs(e.clientY - y0) > 10) { clearTimeout(timer); li = null; } return; }
+      place(e.clientY);
+      const r = li.getBoundingClientRect(), mid = r.top + r.height / 2;
+      const prev = li.previousElementSibling, next = li.nextElementSibling;
+      if (prev && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { ul.insertBefore(li, prev); place(e.clientY); }
+      else if (next && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) { ul.insertBefore(next, li); place(e.clientY); }
+    });
+    ul.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
+    const end = () => {
+      clearTimeout(timer);
+      if (!li) return;
+      const r = li; li = null;
+      if (!dragging) return;
+      dragging = false;
+      const stop = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', stop, true); };
+      document.addEventListener('click', stop, true); setTimeout(() => document.removeEventListener('click', stop, true), 200);
+      const ids = [...ul.querySelectorAll('.frow')].map(x => x.dataset.id);
+      b.frames.sort((a, c) => ids.indexOf(a.id) - ids.indexOf(c.id));
+      save(); rerender();
+    };
+    ul.addEventListener('pointerup', end);
+    ul.addEventListener('pointercancel', end);
+  }
+
+  // shoot-day picker for a frame: calendar, dots on days with tags, then pick the tag
+  function framePicker(box, job, st, onChange) {
+    const shootC = colorOf(job, 'shoot');
+    box.innerHTML = `<div class="mini" id="fpm"></div><div id="fpt"></div><div class="err" id="fpe"></div>`;
+    const err = box.querySelector('#fpe');
+    const paintTags = () => {
+      const tags = st.day ? shootTagsOn(job, st.day) : [];
+      const t = box.querySelector('#fpt');
+      if (!tags.length) { t.innerHTML = ''; return; }
+      t.innerHTML = `<label class="f">Tag on ${esc(fmtDay(st.day))}</label><div class="chips">${[{ id: '', name: 'No tag' }, ...tags].map(x => `<button type="button" class="chip ${(st.tag || '') === x.id ? 'on' : ''}" data-t="${x.id}">${esc(x.name)}</button>`).join('')}</div>`;
+      t.querySelectorAll('[data-t]').forEach(c => c.onclick = () => { st.tag = c.dataset.t || null; paintTags(); onChange && onChange(); });
+    };
+    mountMini(box.querySelector('#fpm'), {
+      job, ym: (st.day || shootDays(job)[0] || today()).slice(0, 7),
+      color: () => shootC, range: () => [st.day, st.day],
+      dot: d => shootTagsOn(job, d).length > 0,
+      hint: () => 'Tap a shoot day, or a free day to make it one. A dot means the day has tags.',
+      pick: d => {
+        const q = phaseAt(job, d);
+        if (q && q.type !== 'shoot') { err.textContent = `${fmtDay(d)} is already ${TYPES[q.type].short}. Pick a free day or a shoot day.`; return false; }
+        err.textContent = '';
+        if (st.day === d) { st.day = ''; st.tag = null; } else { st.day = d; if (!shootTagsOn(job, d).some(t => t.id === st.tag)) st.tag = null; }
+        paintTags(); onChange && onChange();
+      },
+    });
+    paintTags();
+  }
+
+  // read-only scene card: day row with Change day / Go to day, pencil to edit
+  function frameCard(job, b, f) {
+    if (!f) return;
+    const k = b.frames.indexOf(f) + 1, item = linkedItem(job, f);
+    const tn = f.day && f.tag ? tagNameOn(job, f.day, f.tag) : '';
+    sheet(`<div class="card-h"><span class="frno" style="background:${b.color}">${k}</span><h2 class="sh-title">${esc(f.title || 'Untitled scene')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit scene">${ICON.edit}</button></div>
+      ${f.loc ? `<p class="card-line">${ICON.pin}${esc(f.loc)}</p>` : ''}
+      <div class="sc-day">
+        <span class="grow">${f.day ? `${ICON.calendar}<b>${fmtDot(f.day)}</b>${tn ? ` · ${esc(tn)}` : ''}${item && item.done ? ' · shot' : ''}` : `<span class="muted">Not on a shoot day yet</span>`}</span>
+        <button class="btn xs" id="cal">${f.day ? 'Change day' : 'Add day'}</button>
+        ${f.day ? `<button class="btn xs" id="go">Go to day</button>` : ''}
+      </div>
+      ${f.img ? `<img class="fcard-img" src="${f.img}" alt="">` : ''}
+      ${f.note ? `<p class="card-note">${esc(f.note)}</p>` : ''}`, el => {
+      el.querySelector('#ed').onclick = () => frameSheet(job, b, f);
+      el.querySelector('#cal').onclick = () => frameDaySheet(job, b, f);
+      const g = el.querySelector('#go'); if (g) g.onclick = () => { dayTab.shoot = 'shotlist'; closeSheet(); go(`/job/${job.id}/day/${f.day}`); };
+    });
+  }
+  function frameDaySheet(job, b, f, back) {
+    const st = { day: f.day || '', tag: f.tag || null };
+    sheet(`<h2 class="sh-title">Shoot day</h2><p class="sh-sub">${esc(f.title || 'Untitled scene')}</p><div id="fp"></div>
+      <button class="btn primary block" id="sv">Save</button>`, el => {
+      framePicker(el.querySelector('#fp'), job, st);
+      el.querySelector('#sv').onclick = () => {
+        ensureShootDay(job, st.day); assignFrame(job, f, st.day, st.tag); save();
+        if (back) { closeSheet(); rerender(); } else { rerender(); frameCard(job, b, f); }
+      };
+    });
+  }
+
+  // from a shoot day: pick a storyboard, then tick the frames to send here
+  function sendFramesSheet(job, s, bid) {
+    const bs = boardsOf(job);
+    const done = () => { closeSheet(); rerender(); };
+    if (!bid) {
+      sheet(`<h2 class="sh-title">Storyboards</h2><p class="sh-sub">Pick one to send its scenes to ${esc(fmtDay(s))}.</p>
+        ${bs.length ? `<div class="sbgrid sm">${bs.map(b => boardCard(b, `data-b="${b.id}"`)).join('')}</div>` : '<p class="muted small">No storyboards yet.</p>'}
+        <button class="btn block" id="nb">${ICON.plus}New storyboard</button>`, el => {
+        el.querySelectorAll('[data-b]').forEach(x => x.onclick = () => sendFramesSheet(job, s, x.dataset.b));
+        el.querySelector('#nb').onclick = () => boardSheet(job, null, nb => sendFramesSheet(job, s, nb.id));
+      });
+    } else {
+      const b = bs.find(x => x.id === bid);
+      if (!b) return;
+      const rows = () => b.frames.length ? b.frames.map((f, k) => `<button class="pk ${f.day === s ? 'on' : ''}" data-f="${f.id}"><span class="tk">${f.day === s ? ICON.check : ''}</span>
+          <span class="grow"><span class="nm1">${k + 1}. ${esc(f.title || 'Untitled scene')}</span>${f.day && f.day !== s ? `<span class="catp">${esc(fmtShort(f.day))}</span>` : ''}</span>
+          ${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ''}</button>`).join('') : '<p class="muted small">No scenes in this storyboard yet.</p>';
+      sheet(`<div class="card-h"><button class="icon-btn" id="bk" aria-label="Back">${ICON.back}</button><h2 class="sh-title"><i class="dot hdot" style="background:${b.color}"></i>${esc(b.name)}</h2></div>
+        <p class="sh-sub">Tick the scenes to shoot on ${esc(fmtDay(s))}.${CUR.tag ? ` They get the ${esc(tagNameOn(job, s, CUR.tag))} tag.` : ''}</p>
+        <div class="pcol" id="fl">${rows()}</div>
+        <button class="btn primary block" id="dn">Done</button>`, el => {
+        const bind = () => el.querySelectorAll('[data-f]').forEach(x => x.onclick = () => {
+          const f = b.frames.find(y => y.id === x.dataset.f);
+          if (f.day === s) assignFrame(job, f, null); else assignFrame(job, f, s, CUR.tag || null);
+          save(); el.querySelector('#fl').innerHTML = rows(); bind();
+        });
+        bind();
+        el.querySelector('#bk').onclick = () => sendFramesSheet(job, s);
+        el.querySelector('#dn').onclick = done;
+      });
+    }
+    sheetRoot.querySelector('.backdrop').onclick = done;
   }
 
   function compressImage(file) {
@@ -1332,90 +2652,61 @@
     });
   }
 
-  function frameSheet(job, f) {
+  function frameSheet(job, b, f, opt = {}) {
     const isNew = !f;
-    const frames = job.board;
-    const idx = f ? frames.indexOf(f) : frames.length;
+    const frames = b.frames;
     let img = f ? f.img || '' : '';
-    let day = f ? f.day || '' : (boardFilter[job.id] && /^\d{4}-/.test(boardFilter[job.id]) ? boardFilter[job.id] : '');
-    const days = shootDays(job);
-    const shootC = colorOf(job, 'shoot');
-    const dayChips = () => {
-      const list = [...days];
-      if (day && !list.includes(day)) list.push(day);
-      return [['', 'Not assigned'], ...list.sort().map(d => [d, days.includes(d) ? dayName(job, d) : `${fmtDay(d)} · new shoot day`])]
-        .map(([k, l]) => `<button type="button" class="chip ${day === k ? 'on' : ''}" data-d="${k}">${k ? `<i class="dot" style="background:${shootC}"></i>` : ''}${esc(l)}</button>`).join('');
-    };
-    const picHtml = () => img ? `<img src="${img}" alt="">` : `<span class="muted small">${ICON.image}Add an image</span>`;
-    sheet(`<h2 class="sh-title">${isNew ? 'New frame' : `Frame ${idx + 1}`}</h2>
-      <button type="button" class="fimg" id="pick">${picHtml()}</button>
+    const st = { day: f ? f.day || '' : '', tag: f ? f.tag || null : null };
+    const hasNote = !!(f && f.note);
+    const dayOpen = opt.openDay || !st.day;
+    const picHtml = () => img
+      ? `<button type="button" class="fimg" id="pick"><img src="${img}" alt=""></button><div class="row-btns"><button type="button" class="btn sm" id="rep">Replace image</button><button type="button" class="btn sm danger" id="rm">Remove</button></div>`
+      : `<button type="button" class="fold addimg" id="pick">${ICON.plus}Image</button>`;
+    const dayLabel = () => st.day ? `Shoot day · ${fmtDot(st.day)}${st.tag ? ` · ${tagNameOn(job, st.day, st.tag)}` : ''}` : 'Shoot day';
+    sheet(`<label class="f" style="margin-top:4px">Scene</label><input id="tt" placeholder="e.g. Wide of the table, family toasts" value="${esc(f ? f.title || '' : '')}">
+      ${locField(job, f ? f.loc : '')}
+      <div id="pic">${picHtml()}</div>
       <input type="file" id="file" accept="image/*" hidden>
-      ${img || true ? `<div class="row-btns" id="imgBtns" style="${img ? '' : 'display:none'}"><button type="button" class="btn" id="rep">Replace image</button><button type="button" class="btn danger" id="rm">Remove</button></div>` : ''}
-      <label class="f">Shot</label><input id="tt" placeholder="e.g. Wide of the table, family toasts" value="${esc(f ? f.title || '' : '')}">
-      <label class="f">Notes</label><textarea id="nt" rows="3" placeholder="Shot size, movement, lens, dialogue…">${esc(f ? f.note || '' : '')}</textarea>
-      <label class="f">Shoot day</label>
-      <div class="chips" id="days">${dayChips()}</div>
-      <div class="mini" id="fmini"></div>
-      <div class="err" id="err"></div>
-      <button class="btn primary block" id="sv">${isNew ? 'Add frame' : 'Save'}</button>
-      ${isNew ? '' : `<div class="row-btns">
-        <button class="btn" id="up" ${idx === 0 ? 'disabled' : ''}>${ICON.up}Earlier</button>
-        <button class="btn" id="dn" ${idx === frames.length - 1 ? 'disabled' : ''}>${ICON.down}Later</button></div>
-        <button class="btn danger block" id="del">${ICON.trash}Delete frame</button>`}`, el => {
+      <button type="button" class="fold ${hasNote ? 'open' : ''}" id="nf">${ICON.right}Notes</button>
+      <textarea id="nt" rows="3" placeholder="Shot size, movement, lens, dialogue…" style="${hasNote ? '' : 'display:none'}">${esc(f ? f.note || '' : '')}</textarea>
+      <button type="button" class="fold ${dayOpen ? 'open' : ''}" id="df">${ICON.right}<span>${esc(dayLabel())}</span></button>
+      <div id="fp" style="${dayOpen ? '' : 'display:none'}"></div>
+      <button class="btn primary block" id="sv">${isNew ? 'Add scene' : 'Save'}</button>
+      ${isNew ? '' : `<button class="btn danger block" id="del">${ICON.trash}Delete scene</button>`}`, el => {
       const file = el.querySelector('#file');
-      const refreshPic = () => { el.querySelector('#pick').innerHTML = picHtml(); el.querySelector('#imgBtns').style.display = img ? '' : 'none'; };
-      el.querySelector('#pick').onclick = () => file.click();
-      el.querySelector('#rep').onclick = () => file.click();
-      el.querySelector('#rm').onclick = () => { img = ''; refreshPic(); };
+      const bindPic = () => {
+        el.querySelector('#pick').onclick = () => file.click();
+        const rep = el.querySelector('#rep'); if (rep) rep.onclick = () => file.click();
+        const rm = el.querySelector('#rm'); if (rm) rm.onclick = () => { img = ''; paintPic(); };
+      };
+      const paintPic = () => { el.querySelector('#pic').innerHTML = picHtml(); bindPic(); };
+      bindPic();
       file.onchange = () => {
         const fl = file.files[0]; file.value = '';
-        if (fl) compressImage(fl).then(d => { img = d; refreshPic(); }).catch(() => toast("Couldn't read that image."));
+        if (fl) compressImage(fl).then(d => { img = d; paintPic(); }).catch(() => toast("Couldn't read that image."));
       };
-      const err = el.querySelector('#err');
-      let fm;
-      const bindDays = () => el.querySelectorAll('#days .chip').forEach(c => c.onclick = () => { day = c.dataset.d; err.textContent = ''; refreshDays(); if (day) fm.go(day); });
-      const refreshDays = () => { el.querySelector('#days').innerHTML = dayChips(); bindDays(); fm && fm.render(); };
-      fm = mountMini(el.querySelector('#fmini'), {
-        job, ym: (day || days[0] || today()).slice(0, 7),
-        color: () => shootC,
-        range: () => [day, day],
-        hint: () => 'Tap any date. A free day becomes a shoot day.',
-        pick: d => {
-          const q = phaseAt(job, d);
-          if (q && q.type !== 'shoot') { err.textContent = `${fmtDay(d)} is already ${TYPES[q.type].short}. Pick a free day or a shoot day.`; return false; }
-          err.textContent = '';
-          day = day === d ? '' : d;
-          el.querySelector('#days').innerHTML = dayChips(); bindDays();
-        },
-      });
-      bindDays();
+      const fold = (btn, box, focus) => el.querySelector(btn).onclick = () => {
+        const bx = el.querySelector(box), o = bx.style.display === 'none';
+        bx.style.display = o ? '' : 'none'; el.querySelector(btn).classList.toggle('open', o); if (o && focus) bx.focus();
+      };
+      fold('#nf', '#nt', true); fold('#df', '#fp');
+      bindLoc(el);
+      framePicker(el.querySelector('#fp'), job, st, () => { el.querySelector('#df span').textContent = dayLabel(); });
       el.querySelector('#sv').onclick = () => {
         const fr = f || { id: uid(), day: null, itemId: null };
         fr.title = el.querySelector('#tt').value.trim();
         fr.note = el.querySelector('#nt').value.trim();
         fr.img = img;
-        if (day && !phaseAt(job, day)) {
-          // no phase on that date yet: make it a shoot day (joining a neighbouring shoot phase if there is one)
-          const before = job.phases.find(p => p.type === 'shoot' && addDays(p.end, 1) === day);
-          const after = job.phases.find(p => p.type === 'shoot' && addDays(p.start, -1) === day);
-          if (before && after) { before.end = after.end; job.phases.splice(job.phases.indexOf(after), 1); if (job.ws) delete job.ws[after.id]; }
-          else if (before) before.end = day;
-          else if (after) after.start = day;
-          else job.phases.push({ id: uid(), type: 'shoot', start: day, end: day, label: '' });
-          sortPhases(job);
-        }
+        fr.loc = el.querySelector('#loc').value.trim();
+        useLoc(job, fr.loc);
+        ensureShootDay(job, st.day);
         if (isNew) frames.push(fr);
-        assignFrame(job, fr, day);
+        assignFrame(job, fr, st.day, st.tag);
         save(); closeSheet(); rerender();
       };
-      if (!isNew) {
-        const move = dir => { frames.splice(idx, 1); frames.splice(idx + dir, 0, f); save(); closeSheet(); rerender(); };
-        el.querySelector('#up').onclick = () => move(-1);
-        el.querySelector('#dn').onclick = () => move(1);
-        el.querySelector('#del').onclick = () => confirmSheet('Delete this frame?', 'It will also come off its shoot day shotlist.', 'Delete frame', () => {
-          assignFrame(job, f, null); frames.splice(frames.indexOf(f), 1); save(); rerender();
-        });
-      }
+      if (!isNew) el.querySelector('#del').onclick = () => confirmSheet('Delete this scene?', 'It will also come off its shoot day shotlist.', 'Delete scene', () => {
+        assignFrame(job, f, null); frames.splice(frames.indexOf(f), 1); save(); rerender();
+      });
     });
   }
 
