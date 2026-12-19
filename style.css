@@ -1063,3 +1063,37 @@ a.crumb { text-decoration: none; }
 .card-h .bki.lg { margin: 0 2px 0 6px; }
 .card-h .sh-title { flex: 0 1 auto; }
 .sbgrid { margin-top: 18px; }
+
+/* ===== Standard pills: one height everywhere (phase pills excepted) ===== */
+.tchip, .tchip.add, .tchip.add.sm, .tchip.edit, .tchip.static, .tagbar .tchip,
+.chip, .chip.sm, .chip.add-chip, .kchip, .sbch,
+.dl-pill, .dl-pill.sbp, .sb-pill, .pv-addtodo, .pv-open, .jb-today, .scene-add .tchip {
+  height: 30px; min-height: 30px; box-sizing: border-box; padding-top: 0; padding-bottom: 0;
+  padding-left: 12px; padding-right: 12px; margin-top: 0; margin-bottom: 0;
+  display: inline-flex; align-items: center; gap: 5px; line-height: 1;
+  font-size: 13px; font-weight: 600; border-radius: 999px; white-space: nowrap;
+}
+.tchip svg, .chip svg, .dl-pill svg, .sb-pill svg, .kchip svg, .sbch svg { width: 14px; height: 14px; margin: 0; flex: none; }
+.tchip.edit { padding-left: 9px; padding-right: 9px; }
+.pv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pv-addtodo { margin-top: 12px; }
+/* small labels inside rows: one smaller standard */
+.itag, .catp, .sloc, .dpill { height: 20px; box-sizing: border-box; padding: 0 7px; display: inline-flex; align-items: center; gap: 3px; line-height: 1; font-size: 11px; vertical-align: middle; }
+.sacts .ibtn.calon, .sacts .ibtn.picon { height: 26px; }
+
+/* ===== Day drawer: every edge on the same line ===== */
+.sheet .pv-head, .sheet .pv-title, .sheet .pv-tags { padding-left: 0; padding-right: 0; }
+.pv-stats2 { margin-left: 0; margin-right: 0; }
+.pv-openfull { box-sizing: border-box; }
+/* centre the tick and the quick + */
+.pv-done, .pg-add { padding: 0; line-height: 0; display: grid; place-items: center; }
+.pv-done svg, .pg-add svg { display: block; margin: 0; }
+.pg-add { right: 10px; bottom: 10px; }
+
+/* single-day shoot: room between the pill and the pencil */
+.day-chip .pv-edit, .pv-head .pv-edit { margin-left: 6px; }
+.pv-done svg { transform: translate(0.6px, -0.3px); }
+/* calendar: smaller day numbers and ! badge */
+.cell { font-size: 12px; line-height: 1.25; }
+.cell .dots .bang { width: 10px; height: 10px; box-shadow: 0 0 0 1.5px #fff; }
+.cell .dots { top: 6px; right: 5px; }
