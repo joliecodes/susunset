@@ -375,8 +375,17 @@
       else if (parts[2] === 'assets') renderJobAssets(job);
       else renderJob(job);
     } else renderHome();
+    app.dataset.page = parts[0] === 'job' ? (parts[2] || 'cal') : 'home';
+    // tab bars that scroll: fade the edge that has more tabs
+    app.querySelectorAll('.tabs').forEach(tb => {
+      const fade = () => { const more = tb.scrollWidth - tb.clientWidth - tb.scrollLeft > 4; tb.classList.toggle('more', more); tb.classList.toggle('less', tb.scrollLeft > 4); };
+      fade(); tb.addEventListener('scroll', fade, { passive: true });
+      const on = tb.querySelector('.tab.on'); if (on && on.offsetLeft + on.offsetWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 20;
+    });
     const jb = app.querySelector('.jobbar'), pb = app.querySelector('.pathbar');
     if (jb && pb) pb.style.top = jb.getBoundingClientRect().height + 'px';
+    const ds = app.querySelector('.daysticky');
+    if (ds && jb) ds.style.top = (jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0)) + 'px';
   }
   function rerender(focusPath) {
     const y = window.scrollY;
@@ -694,7 +703,7 @@
     const row = (path, it, kind) => {
       const icon = kind === 'contacts' ? `<span class="av" ${avStyle(job, it)}>${initials(it.name)}</span>`
         : `<button class="av box gearchk ${it.got ? 'got' : ''}" ${it.got ? '' : avStyle(job, it)} data-act="gear-got" data-id="${it.id}" aria-label="${it.got ? 'Obtained' : 'Mark as obtained'}">${ICON.box}<i class="gb">✔︎</i></button>`;
-      const sub = kind === 'contacts' ? '' : it.qty ? `× ${esc(it.qty)}` : '';
+      const sub = '';
       return `<li class="frow2" data-act="f-card" data-kind="${kind}" data-id="${it.id}">${icon}
         <span class="fb"><span class="ft">${esc(it.name)}</span>${sub ? `<span class="fn">${sub}</span>` : ''}</span>
         ${itemActs(path, it, calBtn(job, (it.days || []).length, 'f-days', kind, it.id) + `<button class="ibtn" data-act="f-edit" data-kind="${kind}" data-id="${it.id}" aria-label="Edit">${ICON.edit}</button>`)}</li>`;
@@ -774,7 +783,10 @@
       el.querySelector('#sv').onclick = () => {
         const name = tv.value.trim();
         if (!name) { el.querySelector('#err').textContent = 'Give the tag a name.'; return; }
+        const dup = tags.find(x => x !== tag && sameName(x.name, name));
+        if (tag && dup) { el.querySelector('#err').textContent = `There's already a ${dup.name} tag.`; return; }
         if (tag) tag.name = name;
+        else if (dup) { if (onCreate) onCreate(dup); else folderTag[`${job.id}|${kind}`] = dup.id; }
         else { const t = { id: uid(), name }; tags.push(t); if (onCreate) onCreate(t); else folderTag[`${job.id}|${kind}`] = t.id; }
         save(); closeSheet(); rerender();
       };
@@ -842,7 +854,7 @@
       ${isC ? `${it.phone ? `<p class="card-line">${ICON.phone}${esc(it.phone)}</p>` : ''}${it.email ? `<p class="card-line">${ICON.mail}${esc(it.email)}</p>` : ''}
         ${it.phone || it.email ? `<div class="row-btns">${it.phone ? `<a class="btn" href="tel:${esc(it.phone)}">${ICON.phone}Call</a>` : ''}${it.email ? `<a class="btn" href="mailto:${esc(it.email)}">${ICON.mail}Email</a>` : ''}</div>` : ''}`
         : isA ? `${it.url ? `<p class="card-line">${ICON.link}${esc(domainOf(it.url))}</p><a class="btn block" href="${esc(it.url)}" target="_blank" rel="noopener">${ICON.open}Open link</a>` : ''}`
-        : `${it.qty ? `<p class="card-line">${ICON.box}Quantity: <b>${esc(it.qty)}</b></p>` : ''}`}
+        : ''}
       ${it.note ? noteHtml(it.note) : ''}
       ${isC && isCast(it) && (it.days || []).length ? `<label class="f">Schedule</label><div class="cast-sched">${[...it.days].sort().map(d => {
         const blocks = listRef(job, `day|${d}|schedule`).filter(b => (b.items || []).includes(`contacts:${it.id}`)).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
@@ -884,7 +896,7 @@
       <div class="add-row" id="tagnew" style="display:none;margin-top:8px"><input placeholder="${isC ? 'New tag, e.g. Cast, Crew' : 'New tag, e.g. Lighting, Props'}" maxlength="40" enterkeyhint="done"><button type="button" aria-label="Add tag">${ICON.plus}</button></div>
       ${isC ? `<label class="f">Contact</label>
         <div class="two" style="margin-top:0"><input id="ph" type="tel" inputmode="tel" placeholder="Phone" value="${esc(item ? item.phone || '' : '')}"><input id="em" type="email" inputmode="email" placeholder="Email" value="${esc(item ? item.email || '' : '')}"></div>`
-        : `<label class="f">Quantity</label><input id="qt" inputmode="numeric" placeholder="e.g. 2" value="${esc(item ? item.qty || '' : '')}">`}
+        : ''}
       ${(job.boards || []).length ? `<label class="f">Storyboards</label><div class="chips" id="brow">${(job.boards || []).map(b => `<button type="button" class="chip sbch ${(item && (item.boards || []).includes(b.id)) ? 'on' : ''}" data-b="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}</div><p class="muted small" style="margin:6px 2px 0">None picked means it's for the whole job.</p>` : ''}
       <label class="f">Notes</label><textarea id="nt" rows="2" placeholder="${isC ? 'Agency, dietary needs, call time…' : 'Supplier, who brings it, return date…'}">${esc(item ? item.note || '' : '')}</textarea>
       <div class="pv-tags" id="dchips" style="margin-top:12px">${dayChips()}</div>
@@ -907,7 +919,9 @@
       const nt = el.querySelector('#tagnew'), ntIn = nt.querySelector('input');
       const addTag = () => {
         const v = ntIn.value.trim(); if (!v) return;
-        const t = { id: uid(), name: v }; tags.push(t); if (isC) tgs.push(t.id); else tg = t.id; save();
+        let t = tags.find(x => sameName(x.name, v));
+        if (!t) { t = { id: uid(), name: v }; tags.push(t); }
+        if (isC) { if (!tgs.includes(t.id)) tgs.push(t.id); } else tg = t.id; save();
         ntIn.value = ''; nt.style.display = 'none';
         el.querySelector('#tagrow').innerHTML = tagChips(); bindTags();
       };
@@ -936,7 +950,7 @@
         const rec = item || { id: uid() };
         rec.name = name; rec.note = el.querySelector('#nt').value.trim(); rec.days = [...days].sort();
         if (isC) { rec.phone = el.querySelector('#ph').value.trim(); rec.email = el.querySelector('#em').value.trim(); }
-        else rec.qty = el.querySelector('#qt').value.trim();
+        else delete rec.qty;
         if (isC) { rec.tags = [...tgs]; delete rec.tag; } else if (tg) rec.tag = tg; else delete rec.tag;
         rec.boards = (job.boards || []).filter(b => bsel.includes(b.id)).map(b => b.id);
         if (!item) listRef(job, path).push(rec);
@@ -972,6 +986,13 @@
     folderTagsFor(job, 'gear').forEach(t => add(t.name)); folderTagsFor(job, 'assets').forEach(t => add(t.name));
     Object.values(job.days || {}).forEach(b => (b.checklist || []).forEach(i => add(i.ctag)));
     return out;
+  }
+  // tags are matched without caring about capitals, so "Prop" and "PROP" are the same tag
+  const sameName = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+  function addTagDays(p, t, days) {
+    if (t.whole) return;
+    const cur = t.days && t.days.length ? t.days : (() => { const out = []; const [a, b] = tagSpan(p, t); for (let d = a; d <= b; d = addDays(d, 1)) out.push(d); return out; })();
+    t.days = [...new Set([...cur, ...days])].sort(); t.start = t.days[0]; t.end = t.days[t.days.length - 1];
   }
   function poolIdByName(job, kind, name) {
     const pool = folderTagsFor(job, kind);
@@ -1060,7 +1081,7 @@
       const done = arr.filter(i => i.checked && i.checked[s]).length;
       return `<section class="panel"><div class="panel-h"><h5>${title}</h5><span class="muted small">${done}/${arr.length}</span></div><ul class="list">${arr.map(i => {
         const on = !!(i.checked && i.checked[s]);
-        const sub = kind === 'gear' && i.qty ? `× ${esc(i.qty)}` : '';
+        const sub = '';
         return `<li class="item ${on ? 'done' : ''}" data-act="auto-toggle" data-kind="${kind}" data-id="${i.id}"><span class="mark check"><span>${ICON.check}</span></span>
           <span class="txt">${esc(i.name)}${sub ? ` <span class="itag">${sub}</span>` : ''}</span>
           <span class="iacts">${ckTagPill(job, kind, i)}<button class="ibtn" data-act="auto-info" data-kind="${kind}" data-id="${i.id}" aria-label="Details">${ICON.info}</button>${calBtn(job, true, 'auto-days', kind, i.id)}<button class="ibtn" data-act="auto-edit" data-kind="${kind}" data-id="${i.id}" aria-label="Edit">${ICON.edit}</button><button class="ibtn" data-act="detach" data-kind="${kind}" data-id="${i.id}" aria-label="Remove from this day">${ICON.close}</button></span></li>`;
@@ -1128,7 +1149,7 @@
     const docs = kinds.includes('assets') ? listRef(job, 'ws|job|assets') : [];
     const rowsFor = (arr, kind) => arr.map(it => {
       const on = (it.days || []).includes(s);
-      return `<div class="trow"><button class="tpick" data-kind="${kind}" data-id="${it.id}"><span class="tk">${on ? ICON.check : ''}</span><span class="grow">${esc(it.name)} ${ftagChips(job, kind, it)}<small>${esc(kind === 'contacts' ? it.phone || '' : kind === 'gear' ? (it.qty ? '× ' + it.qty : '') : domainOf(it.url || ''))}</small></span></button></div>`;
+      return `<div class="trow"><button class="tpick" data-kind="${kind}" data-id="${it.id}"><span class="tk">${on ? ICON.check : ''}</span><span class="grow">${esc(it.name)} ${ftagChips(job, kind, it)}<small>${esc(kind === 'contacts' ? it.phone || '' : kind === 'gear' ? '' : domainOf(it.url || ''))}</small></span></button></div>`;
     }).join('');
     sheet(`<h2 class="sh-title">Add to ${fmtDay(s)}</h2>
       ${!people.length && !kit.length && !docs.length ? '<p class="sh-sub">Nothing in your job folder yet. Add contacts, gear or assets there first.</p>' : ''}
@@ -1669,7 +1690,8 @@
         e.preventDefault();
         const v = qt.querySelector('input').value.trim();
         if (!v) return;
-        (p.tags ||= []).push({ id: uid(), name: v, start: s, end: s, whole: false });
+        const ex = (p.tags ||= []).find(x => sameName(x.name, v));
+        if (ex) addTagDays(p, ex, [s]); else p.tags.push({ id: uid(), name: v, start: s, end: s, whole: false, days: [s] });
         save(); rerender(); preview(job, s);
       };
       el.querySelector('#open').onclick = () => { closeSheet(); go(`/job/${job.id}/day/${s}`); };
@@ -1935,8 +1957,10 @@
       <div class="day-chip pv-head">${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">Day ${n} of ${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}</div>
       ${dlAny ? `<div class="dl-banner day ${dlAny.done ? 'done' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}">
         <button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button>
-        ${dlAny.done ? ICON.checkSm : ICON.flag}<span class="grow">${dlAny.done ? 'Submitted' : 'Deadline'}${dlAny.label ? ` · ${esc(dlAny.label)}` : ''}</span>${dl ? ICON.right : ''}</div>` : ''}
+        <span class="grow">${dlAny.done ? 'Submitted' : 'Deadline'}${dlAny.label ? ` · ${esc(dlAny.label)}` : ''}</span>${dl ? ICON.right : ''}</div>` : ''}
       ${sbAll.map(b => { const n = b.frames.filter(f => f.day === s).length; return `<div class="dl-banner day sbb" data-act="open-board" data-id="${b.id}" style="--dc:${b.color}">${ICON.board}<span class="grow">${esc(b.name)} · ${n ? `${n} scene${n > 1 ? 's' : ''}` : 'no scenes yet'}</span>${ICON.right}</div>`; }).join('')}
+      <div class="sect-line"></div>
+      <div class="daysticky">
       ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${tabOpen(k) ? ICON.bang : ''}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
@@ -1955,6 +1979,7 @@
         <button class="tchip add" data-act="tag-add">${ICON.plus}Tag</button>
         ${CUR.tag ? `<button class="tchip edit" data-act="tag-edit" aria-label="Edit tag">${ICON.edit}</button>` : ''}
       </div>` : ''}
+      </div>
       ${content}
       ${tab === 'schedule' ? '' : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
 
@@ -2220,7 +2245,10 @@
           : scope === 'pick' ? { start: sorted[0], end: sorted[sorted.length - 1], whole: false, days: sorted }
           : { start: s, end: s, whole: false, days: [s] };
         p.tags ||= [];
+        const dup = p.tags.find(x => x !== tag && sameName(x.name, name));
+        if (tag && dup) { err.textContent = `There's already a ${dup.name} tag in this phase.`; return; }
         if (tag) Object.assign(tag, { name }, span);
+        else if (dup) { if (span.whole) Object.assign(dup, { whole: true, days: null, start: p.start, end: p.end }); else addTagDays(p, dup, span.days); if (onCreate) onCreate(dup); else selTag[`${job.id}|${p.id}`] = dup.id; }
         else { const t = { id: uid(), name, ...span }; p.tags.push(t); if (onCreate) onCreate(t); else selTag[`${job.id}|${p.id}`] = t.id; }
         save(); closeSheet(); rerender();
       };
