@@ -385,7 +385,14 @@
     const jb = app.querySelector('.jobbar'), pb = app.querySelector('.pathbar');
     if (jb && pb) pb.style.top = jb.getBoundingClientRect().height + 'px';
     const ds = app.querySelector('.daysticky');
-    if (ds && jb) ds.style.top = (jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0)) + 'px';
+    if (ds && jb) {
+      const top = jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0);
+      ds.style.top = top + 'px';
+      // the soft fade under the pinned bar only shows once it's actually pinned
+      const tgt = document.getElementById('vp') || window;
+      const chk = () => { if (!ds.isConnected) { tgt.removeEventListener('scroll', chk); return; } const sc = document.getElementById('vp'); const t = ds.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0); ds.classList.toggle('stuck', t <= top + 0.5 && (sc ? sc.scrollTop : window.scrollY) > 0); };
+      tgt.addEventListener('scroll', chk, { passive: true }); chk();
+    }
   }
   function rerender(focusPath) {
     const y = scrollY0();
@@ -1971,7 +1978,7 @@
         ${CUR.teamTags.map(t => `<button class="tchip ${CUR.teamTag === t.id ? 'on' : ''}" data-act="teamtag" data-id="${t.id}">${esc(t.name)}</button>`).join('')}
       </div>` : p && p.type === 'shoot' && tab !== 'schedule' ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' && sbOn.length ? `
         <button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
-        ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : ''}
+        ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : tab === 'notes' ? '<span class="muted small">To-dos and notes for this day · pin up to 3 notes to the day drawer</span>' : ''}
       </div>` : p && tab === 'schedule' ? `<div class="tagbar spacer"><span class="muted small">Tap the timeline to add a block · hold one to move it</span></div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
         <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-tagid="${t.id}">${esc(t.name)}</button>`).join('')}

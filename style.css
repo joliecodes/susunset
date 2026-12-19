@@ -1267,3 +1267,5 @@ textarea.nhidden { display: none !important; }
 .cell { font-size: 6px; line-height: 8px; }
 .cell .dots { top: 5px; height: 10px; }
 .cell .dltext svg { position: relative; top: -0.7px; }
+.daysticky::after { opacity: 0; transition: opacity .15s; }
+.daysticky.stuck::after { opacity: 1; }
