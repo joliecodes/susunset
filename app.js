@@ -122,7 +122,7 @@
   const fmtShort = s => parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const fmtDay = s => parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   // 12-hour times: '07:00' -> '7am', '13:30' -> '1:30pm', '00:00' -> '12am'
-  const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const hh = h % 12 || 12, ap = h % 24 < 12 ? 'am' : 'pm'; return `${hh}${m ? ':' + pad(m) : ''}${ap}`; };
+  const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const hh = h % 12 || 12, ap = h % 24 < 12 ? 'am' : 'pm'; return `${hh}:${pad(m)}${ap.toUpperCase()}`; };
   const tRange = b => b.start ? `${t12(b.start)}${b.end ? ` – ${t12(b.end)}` : ''}` : '';
   const fmtDot = s => `${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} · ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
   const gearMissing = job => ((job.ws && job.ws.job && job.ws.job.gear) || []).some(i => !i.got);
@@ -1832,9 +1832,9 @@
       return `<div class="blk tl-b ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''} ${x.carry ? 'carry' : ''} ${x.e >= 1440 && !x.carry ? 'bleeds' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
     }).join('');
     let lines = '';
-    for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
+    for (let h = from; h < to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
     return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
-      <div class="tl" style="height:${(to - from) * HOUR_PX + 12}px">${lines}<div class="lane" data-act="sched-add" data-from="${from}">${blocks}</div></div>`;
+      <div class="tl" style="height:${(to - from) * HOUR_PX}px">${lines}<div class="lane" data-act="sched-add" data-from="${from}">${blocks}</div></div>`;
   }
 
   let schedScroll = true;
