@@ -1242,3 +1242,25 @@ textarea.nhidden { display: none !important; }
 .daysticky .tabs { margin-top: 10px; }
 .daysticky .tagbar { margin-bottom: 6px; padding-bottom: 6px; }
 .daysticky::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; background: linear-gradient(var(--bg), rgba(251,247,240,0)); pointer-events: none; }
+
+/* schedule timeline scrolls in its own window */
+.tlwrap { margin: 0 16px; overflow-y: auto; border-radius: var(--r); box-shadow: var(--shadow); background: var(--card); overscroll-behavior: contain; scrollbar-width: none; }
+.tlwrap::-webkit-scrollbar { display: none; }
+.tlwrap .tl { margin: 0; box-shadow: none; border-radius: 0; }
+.daysticky .sect-line { margin: 0 16px; }
+.daysticky { padding-top: 12px; }
+#app[data-page=day] .daysticky .tabs { margin-top: 12px; }
+/* day squares: bigger labels, lighter number */
+.cell .ab2 > *, .cell .ab2 span, .cell .ab2 em, .cell .ab2 .dltext, .cell .ab2 span:only-child, .cell.titled .ab { font-size: 8.5px !important; line-height: 1.1 !important; }
+.cell { font-weight: 500 !important; }
+.cell.ph { font-weight: 500 !important; }
+/* "Jump to first item" pill on the schedule */
+.jumpill { position: fixed; left: 50%; z-index: 6; transform: translate(-50%, -8px); opacity: 0; pointer-events: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 11px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px rgba(36,50,58,.25); transition: opacity .2s, transform .2s; }
+.jumpill.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.jumpill svg { width: 15px; height: 15px; stroke-width: 2.4; }
+/* pinned bar starts exactly at the section line */
+.daysticky { padding-top: 0; margin-top: 12px; }
+/* jump pill rides on the schedule itself, just under the pinned bar */
+.jumpwrap { position: sticky; top: 0; height: 0; z-index: 4; display: flex; justify-content: center; pointer-events: none; }
+.jumpwrap .jumpill { position: relative; left: auto; margin-top: 14px; transform: translateY(-6px); }
+.jumpwrap .jumpill.show { transform: none; }

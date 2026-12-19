@@ -388,9 +388,9 @@
     if (ds && jb) ds.style.top = (jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0)) + 'px';
   }
   function rerender(focusPath) {
-    const y = window.scrollY;
+    const y = scrollY0();
     route();
-    window.scrollTo(0, y);
+    scrollToY(SCROLL_SET != null ? SCROLL_SET : y); SCROLL_SET = null;
     if (focusPath) {
       const inp = app.querySelector(`form.add-row[data-path="${CSS.escape(focusPath)}"] input`);
       if (inp) inp.focus({ preventScroll: true });
@@ -401,7 +401,7 @@
     PREV = LASTH; LASTH = location.hash; schedScroll = true;
     const m = location.hash.match(/^#\/job\/([^/]+)$/);
     if (m) { const j = getJob(m[1]); if (j) calJump[j.id] = viewMonth[j.id] || defaultMonth(j); }
-    route(); window.scrollTo(0, 0);
+    route(); scrollToY(SCROLL_SET != null ? SCROLL_SET : 0); SCROLL_SET = null;
   });
   // path bar: where this page sits in the job (CALENDAR › STORYBOARDS › …)
   function pathBar(job, trail) {
@@ -1856,10 +1856,11 @@
     let lines = '';
     for (let h = from; h < to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
     return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
-      <div class="tl" style="height:${(to - from) * HOUR_PX}px">${lines}<div class="lane" data-act="sched-add" data-from="${from}">${blocks}</div></div>`;
+      <div class="tl" style="height:${(to - from) * HOUR_PX}px">${timed.length ? `<div class="jumpwrap"><button type="button" class="jumpill">${ICON.down}Jump to first item</button></div>` : ''}${lines}<div class="lane" data-act="sched-add" data-from="${from}">${blocks}</div></div>`;
   }
 
   let schedScroll = true;
+  let SCROLL_SET = null;
   function renderDay(job, s) {
     const p = phaseAt(job, s);
     CUR.phase = p;
@@ -1959,8 +1960,7 @@
         <button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button>
         <span class="grow">${dlAny.done ? 'Submitted' : 'Deadline'}${dlAny.label ? ` · ${esc(dlAny.label)}` : ''}</span>${dl ? ICON.right : ''}</div>` : ''}
       ${sbAll.map(b => { const n = b.frames.filter(f => f.day === s).length; return `<div class="dl-banner day sbb" data-act="open-board" data-id="${b.id}" style="--dc:${b.color}">${ICON.board}<span class="grow">${esc(b.name)} · ${n ? `${n} scene${n > 1 ? 's' : ''}` : 'no scenes yet'}</span>${ICON.right}</div>`; }).join('')}
-      <div class="sect-line"></div>
-      <div class="daysticky">
+      <div class="daysticky"><div class="sect-line"></div>
       ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${tabOpen(k) ? ICON.bang : ''}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
@@ -2016,15 +2016,28 @@
     ACT['sched-card'] = (el, e) => { e.stopPropagation(); schedCard(job, el.dataset.day || s, el.dataset.id); };
     if (tab === 'schedule') {
       bindSchedDrag(job, s);
-      if (schedScroll) {
-        schedScroll = false;
-        requestAnimationFrame(() => {
-          const tl = app.querySelector('.tl'), first = [...app.querySelectorAll('.tl-b')].sort((a, b) => a.offsetTop - b.offsetTop)[0];
-          if (!tl) return;
-          const y = first ? first.offsetTop - 16 : 7 * HOUR_PX;
-          const top = tl.getBoundingClientRect().top - (scroller() ? scroller().getBoundingClientRect().top : 0) + scrollY0();
-          scrollToY(Math.max(0, top + y - 180));
-        });
+      // no jumping: a pill offers a jump to the first block when it's off screen
+      schedScroll = false;
+      const tl = app.querySelector('.tl'), first = tl && [...tl.querySelectorAll('.tl-b')].sort((a, b) => a.offsetTop - b.offsetTop)[0];
+      if (first) {
+        const pill = tl.querySelector('.jumpill'), wrap = tl.querySelector('.jumpwrap');
+        const scTop = () => scroller() ? scroller().getBoundingClientRect().top : 0;
+        const vh = () => scroller() ? scroller().clientHeight : window.innerHeight;
+        const pinnedBottom = () => { const st = app.querySelector('.daysticky'); return st ? st.getBoundingClientRect().bottom - scTop() : 0; };
+        const tgt = scroller() || window;
+        const upd = () => {
+          if (!pill || !pill.isConnected) { tgt.removeEventListener('scroll', upd); return; }
+          const r = first.getBoundingClientRect(), top = r.top - scTop(), pb = pinnedBottom();
+          const below = top > vh() - 40, above = r.bottom - scTop() < pb + 10;
+          wrap.style.top = pb + 'px';
+          pill.classList.toggle('show', below);
+        };
+        tgt.addEventListener('scroll', upd, { passive: true });
+        upd(); requestAnimationFrame(upd); setTimeout(upd, 120);
+        pill.onclick = () => {
+          const target = scrollY0() + first.getBoundingClientRect().top - scTop() - pinnedBottom() - 12;
+          (scroller() || window).scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+        };
       }
     }
     ACT['dl-done'] = (el, e) => { e.stopPropagation(); dlAny.done = !dlAny.done; save(); rerender(); if (dlAny.done) toast('Marked as submitted'); };
