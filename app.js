@@ -121,6 +121,9 @@
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const fmtShort = s => parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const fmtDay = s => parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  // 12-hour times: '07:00' -> '7am', '13:30' -> '1:30pm', '00:00' -> '12am'
+  const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const hh = h % 12 || 12, ap = h % 24 < 12 ? 'am' : 'pm'; return `${hh}${m ? ':' + pad(m) : ''}${ap}`; };
+  const tRange = b => b.start ? `${t12(b.start)}${b.end ? ` – ${t12(b.end)}` : ''}` : '';
   const fmtDot = s => `${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} · ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
   const gearMissing = job => ((job.ws && job.ws.job && job.ws.job.gear) || []).some(i => !i.got);
   // job bar: pinned on every job page, with the year view, storyboards, job folder and menu
@@ -386,7 +389,7 @@
   }
   let PREV = '', LASTH = location.hash;
   window.addEventListener('hashchange', () => {
-    PREV = LASTH; LASTH = location.hash;
+    PREV = LASTH; LASTH = location.hash; schedScroll = true;
     const m = location.hash.match(/^#\/job\/([^/]+)$/);
     if (m) { const j = getJob(m[1]); if (j) calJump[j.id] = viewMonth[j.id] || defaultMonth(j); }
     route(); window.scrollTo(0, 0);
@@ -843,7 +846,7 @@
       ${it.note ? noteHtml(it.note) : ''}
       ${isC && isCast(it) && (it.days || []).length ? `<label class="f">Schedule</label><div class="cast-sched">${[...it.days].sort().map(d => {
         const blocks = listRef(job, `day|${d}|schedule`).filter(b => (b.items || []).includes(`contacts:${it.id}`)).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-        return `<div class="cs-day"><button class="cs-date" data-sched="${d}">${fmtDot(d)}${ICON.right}</button>${blocks.length ? blocks.map(b => `<div class="cs-blk">${ICON.clock}<b>${b.start || ''}${b.end ? `–${b.end}` : ''}</b> ${esc(b.title || '')}</div>`).join('') : '<div class="cs-blk muted">No time blocks yet</div>'}</div>`;
+        return `<div class="cs-day"><button class="cs-date" data-sched="${d}">${fmtDot(d)}${ICON.right}</button>${blocks.length ? blocks.map(b => `<div class="cs-blk">${ICON.clock}<b>${tRange(b)}</b> ${esc(b.title || '')}</div>`).join('') : '<div class="cs-blk muted">No time blocks yet</div>'}</div>`;
       }).join('')}</div>` : ''}
       ${(it.days || []).length ? `<button class="fd daysbtn lg" id="dd" style="background:${tint(shootC)};color:${deep(shootC)}">${ICON.calendar}<span>On the calendar</span></button><div id="ddl" style="display:none"></div>` : '<p class="muted small" style="margin-top:12px">Not on the calendar yet.</p>'}`, el => {
       el.querySelector('#ed').onclick = () => isA ? assetSheet('ws|job|assets', it.id) : folderItemSheet(job, kind, it);
@@ -1649,7 +1652,7 @@
         const notesArr = p.type === 'shoot' ? listRef(job, `day|${s}|notes`) : listRef(job, `ws|${p.id}|notes`);
         const nn = notesArr.filter(i => !i.done).length;
         const st = [
-          sched.length ? `<button class="pst" data-go="schedule">${ICON.clock}<b>${sched[0].start}</b></button>` : '',
+          sched.length ? `<button class="pst" data-go="schedule">${ICON.clock}<b>${t12(sched[0].start)}</b></button>` : '',
           np ? `<button class="pst" data-go="crew">${ICON.users}<b>${np}</b></button>` : '',
           ng ? `<button class="pst" data-go="checklist">${ICON.box}<b>${ng}</b></button>` : '',
           nn ? `<button class="pst" data-go="notes">${ICON.notepad}<b>${nn}</b></button>` : '',
@@ -1776,15 +1779,22 @@
   function schedBlock(path, color) {
     const arr = listRef(CUR.job, path);
     const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const day = path.split('|')[1];
     const timed = arr.filter(b => b.start).map(b => {
       const s = toMin(b.start);
       let e = b.end ? toMin(b.end) : s + 60;
-      if (e <= s) e = s + 30;
-      return { b, s, e };
-    }).sort((x, y) => x.s - y.s || y.e - x.e);
+      if (e <= s) e = 24 * 60; // runs past midnight: the rest shows on the next day
+      return { b, s, e: Math.min(e, 24 * 60) };
+    });
+    // the tail of yesterday's blocks that ran past midnight
+    listRef(CUR.job, `day|${addDays(day, -1)}|schedule`).forEach(b => {
+      if (!b.start || !b.end || b.end === '00:00') return;
+      const s0 = toMin(b.start), e0 = toMin(b.end);
+      if (e0 < s0) timed.push({ b, s: 0, e: e0, carry: addDays(day, -1) });
+    });
+    timed.sort((x, y) => x.s - y.s || y.e - x.e);
     const untimed = arr.filter(b => !b.start);
-    const from = Math.min(6, ...timed.map(x => Math.floor(x.s / 60)));
-    const to = Math.max(23, ...timed.map(x => Math.ceil(x.e / 60)));
+    const from = 0, to = 24;
     // side-by-side columns for overlapping blocks
     let group = [], gEnd = -1;
     const flush = () => {
@@ -1795,7 +1805,7 @@
     };
     timed.forEach(x => { if (group.length && x.s >= gEnd) flush(); if (!group.length) gEnd = x.e; group.push(x); gEnd = Math.max(gEnd, x.e); });
     if (group.length) flush();
-    const meta = b => `${b.start ? `${b.start}${b.end ? ` – ${b.end}` : ''}` : ''}`;
+    const meta = b => tRange(b);
     const kIcon = b => ICON[(BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot).icon];
     const blkInner = b => `<div class="bt"><span class="btt">${esc(b.title || 'Untitled')}</span><span class="bki">${kIcon(b)}</span></div>
         ${(b.start || (b.items || []).length || b.loc || (b.shots || []).length) ? `<div class="bm">${b.start ? `<span class="btm">${meta(b)}</span>` : ''}${(() => {
@@ -1819,14 +1829,15 @@
       const h = Math.max((x.e - x.s) / 60 * HOUR_PX - 3, 24);
       const short = (x.e - x.s) < 50, mid = !short && (x.e - x.s) < 80;
       const bc = blkColor(CUR.job, x.b);
-      return `<div class="blk tl-b ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}">${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
+      return `<div class="blk tl-b ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''} ${x.carry ? 'carry' : ''} ${x.e >= 1440 && !x.carry ? 'bleeds' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
     }).join('');
     let lines = '';
-    for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${pad(h % 24)}:00</span></div>`;
+    for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
     return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
       <div class="tl" style="height:${(to - from) * HOUR_PX + 12}px">${lines}<div class="lane" data-act="sched-add" data-from="${from}">${blocks}</div></div>`;
   }
 
+  let schedScroll = true;
   function renderDay(job, s) {
     const p = phaseAt(job, s);
     CUR.phase = p;
@@ -1951,7 +1962,7 @@
       back: () => go(`/job/${job.id}`),
       prevday: () => prevD && go(`/job/${job.id}/day/${prevD}`),
       nextday: () => nextD && go(`/job/${job.id}/day/${nextD}`),
-      tab: el => { dayTab[key] = el.dataset.k; rerender(); },
+      tab: el => { dayTab[key] = el.dataset.k; if (el.dataset.k === 'schedule') schedScroll = true; rerender(); },
       toggle: el => {
         const it = listRef(job, el.dataset.path).find(i => i.id === el.dataset.id);
         if (it) { it.done = !it.done; save(); rerender(); }
@@ -1977,8 +1988,20 @@
       ckTagSheet(job, s, k, it);
     };
     ACT['ck-days'] = (el, e) => { e.stopPropagation(); ckDaysSheet(job, s, listRef(job, `day|${s}|checklist`).find(x => x.id === el.dataset.id)); };
-    ACT['sched-card'] = (el, e) => { e.stopPropagation(); schedCard(job, s, el.dataset.id); };
-    if (tab === 'schedule') bindSchedDrag(job, s);
+    ACT['sched-card'] = (el, e) => { e.stopPropagation(); schedCard(job, el.dataset.day || s, el.dataset.id); };
+    if (tab === 'schedule') {
+      bindSchedDrag(job, s);
+      if (schedScroll) {
+        schedScroll = false;
+        requestAnimationFrame(() => {
+          const tl = app.querySelector('.tl'), first = [...app.querySelectorAll('.tl-b')].sort((a, b) => a.offsetTop - b.offsetTop)[0];
+          if (!tl) return;
+          const y = first ? first.offsetTop - 16 : 7 * HOUR_PX;
+          const top = tl.getBoundingClientRect().top - (scroller() ? scroller().getBoundingClientRect().top : 0) + scrollY0();
+          scrollToY(Math.max(0, top + y - 180));
+        });
+      }
+    }
     ACT['dl-done'] = (el, e) => { e.stopPropagation(); dlAny.done = !dlAny.done; save(); rerender(); if (dlAny.done) toast('Marked as submitted'); };
     ACT.attach = el => attachSheet(job, s, (el.dataset.kinds || 'contacts,gear,assets').split(','));
     ACT['auto-toggle'] = el => {
@@ -2242,7 +2265,7 @@
     const view = () => cols(rowV, attached(), 'None yet', 'None yet');
     const pick = () => cols(rowP, all(), 'Checklist is empty', 'No cast on this day');
     sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><span class="bki lg" style="color:${blkColor(job, b)}">${ICON[(BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot).icon]}</span><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button></div>
-      ${b.start ? `<p class="card-line">${ICON.clock}${b.start}${b.end ? ` – ${b.end}` : ''}</p>` : ''}
+      ${b.start ? `<p class="card-line">${ICON.clock}${tRange(b)}${b.end && b.end < b.start && b.end !== '00:00' ? ' (next day)' : ''}</p>` : ''}
       ${b.loc ? `<p class="card-line">${ICON.pin}${esc(b.loc)}</p>` : ''}
       ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
       ${(() => {
@@ -2289,7 +2312,7 @@
     let blk = null, timer = null, y0 = 0, top0 = 0, dragging = false, delta = 0;
     lane.addEventListener('pointerdown', e => {
       const b = e.target.closest('.tl-b');
-      if (!b || e.target.closest('a')) return;
+      if (!b || b.classList.contains('carry') || e.target.closest('a')) return;
       blk = b; y0 = e.clientY; top0 = parseFloat(b.style.top); dragging = false; delta = 0;
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -2305,7 +2328,7 @@
       blk.style.top = `${top0 + delta / 60 * HOUR_PX}px`;
       const it = listRef(job, `day|${s}|schedule`).find(x => x.id === blk.dataset.id);
       const bm = blk.querySelector('.bm .btm') || blk.querySelector('.bm');
-      if (it && bm && it.start) bm.textContent = `${fmt(Math.max(0, toMin(it.start) + delta))}${it.end ? ` – ${fmt(Math.max(0, toMin(it.end) + delta))}` : ''}`;
+      if (it && bm && it.start) bm.textContent = tRange({ start: fmt(Math.max(0, toMin(it.start) + delta)), end: it.end ? fmt(Math.max(0, toMin(it.end) + delta)) : '' });
     });
     lane.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
     const end = () => {
@@ -2319,9 +2342,10 @@
       const it = listRef(job, `day|${s}|schedule`).find(x => x.id === b.dataset.id);
       if (it && it.start && delta) {
         const st = Math.min(Math.max(0, toMin(it.start) + delta), 23 * 60 + 45);
-        const dur = it.end ? toMin(it.end) - toMin(it.start) : 0;
+        let dur = it.end ? toMin(it.end) - toMin(it.start) : 0;
+        if (dur < 0) dur += 1440;
         it.start = fmt(st);
-        if (it.end) it.end = fmt(Math.min(st + dur, 23 * 60 + 59));
+        if (it.end) it.end = fmt((st + dur) % 1440);
         save();
       }
       rerender();
