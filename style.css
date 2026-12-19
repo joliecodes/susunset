@@ -1269,3 +1269,11 @@ textarea.nhidden { display: none !important; }
 .cell .dltext svg { position: relative; top: -0.7px; }
 .daysticky::after { opacity: 0; transition: opacity .15s; }
 .daysticky.stuck::after { opacity: 1; }
+.tl .tl-b { border-radius: 6px; }
+.tl .tl-b + .tl-b { }
+/* time blocks: hairline border in a soft shade of their colour */
+.tl .tl-b { border: 1px solid color-mix(in srgb, var(--c) 32%, #fff); border-left: 3px solid var(--c); box-sizing: border-box; }
+/* half-hour blocks: just the name and icon */
+.tl .tl-b.short .bm, .tl .tl-b.short .bn { display: none; }
+.tl .lane { bottom: auto; height: calc(100% - 14px); }
+.tl .tl-b { border: 1px solid rgba(36, 50, 58, .13); border-left: 3px solid var(--c); }

@@ -1854,16 +1854,17 @@
         ${b.note ? `<div class="bn">${esc(b.note)}</div>` : ''}
         ${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">${ICON.pin}${esc(domainOf(b.link))}</a>` : ''}`;
     const blocks = timed.map(x => {
-      const top = (x.s - from * 60) / 60 * HOUR_PX + 1;
-      const h = Math.max((x.e - x.s) / 60 * HOUR_PX - 3, 24);
+      const top = (x.s - from * 60) / 60 * HOUR_PX;
+      const h = Math.max((x.e - x.s) / 60 * HOUR_PX, HOUR_PX / 2) + 1; // +1 so touching borders overlap into one line
       const short = (x.e - x.s) < 50, mid = !short && (x.e - x.s) < 80;
       const bc = blkColor(CUR.job, x.b);
       return `<div class="blk tl-b ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''} ${x.carry ? 'carry' : ''} ${x.e >= 1440 && !x.carry ? 'bleeds' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.col} / ${x.n} * 100%);width:calc(100% / ${x.n} - 4px)" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
     }).join('');
     let lines = '';
-    for (let h = from; h < to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
+    const PADT = 14; // breathing room above 12:00AM
+    for (let h = from; h < to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX + PADT}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
     return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
-      <div class="tl" style="height:${(to - from) * HOUR_PX}px">${timed.length ? `<div class="jumpwrap"><button type="button" class="jumpill">${ICON.down}Jump to first item</button></div>` : ''}${lines}<div class="lane" data-act="sched-add" data-from="${from}">${blocks}</div></div>`;
+      <div class="tl" style="height:${(to - from) * HOUR_PX + PADT}px">${timed.length ? `<div class="jumpwrap"><button type="button" class="jumpill">${ICON.down}Jump to first item</button></div>` : ''}${lines}<div class="lane" data-act="sched-add" data-from="${from}" style="top:${PADT}px">${blocks}</div></div>`;
   }
 
   let schedScroll = true;
@@ -2595,6 +2596,11 @@
           shots, kind,
         };
         if (!data.title && !data.note && !shots.length) { el.querySelector('#tt').focus(); return; }
+        if (data.start && data.end) {
+          const m = t => { const [h, mm] = t.split(':').map(Number); return h * 60 + mm; };
+          const sM = m(data.start), eM = m(data.end);
+          if (eM > sM && eM - sM < 30) { const n = sM + 30; data.end = `${pad(Math.floor(n / 60) % 24)}:${pad(n % 60)}`; }
+        }
         // a scene lives in one block per day: picking it here takes it off the other
         arr.forEach(x => { if (x !== item && x.shots) x.shots = x.shots.filter(f => !shots.includes(f)); });
         useLoc(job, data.loc);
