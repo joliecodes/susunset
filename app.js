@@ -11,7 +11,7 @@
     deadline: { name: 'Deadline',         short: 'Deadline',  abbr: 'DUE',   color: '#24323A', milestone: true, solid: true },
     misc:     { name: 'No phase',         short: 'No phase',  abbr: '',      color: '#B4BDC2' },
   };
-  const PHASE_ORDER = ['pre', 'shoot', 'post', 'draft', 'deadline'];
+  const PHASE_ORDER = ['pre', 'shoot', 'post', 'deadline'];
   const TYPE_ORDER = PHASE_ORDER;
   const DEFAULT_COLORS = Object.fromEntries(TYPE_ORDER.map(t => [t, TYPES[t].color]));
 
@@ -43,7 +43,10 @@
     pin: sv('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
     open: sv('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     board: sv('<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>'),
+    reset: sv('<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/>'),
+    folder2: sv('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>'),
     exportUp: sv('<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>'),
+    tag: sv('<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.4" fill="currentColor"/>'),
     close: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
     bang: '<svg class="bang" viewBox="0 0 16 16" aria-label="To-do pending"><circle cx="8" cy="8" r="8" fill="#F2A541"/><rect x="6.85" y="3.4" width="2.3" height="5.9" rx="1.15" fill="#fff"/><circle cx="8" cy="11.7" r="1.3" fill="#fff"/></svg>',
     logo: `<svg viewBox="0 0 512 512"><defs><clipPath id="lh"><rect width="512" height="292"/></clipPath></defs><rect width="512" height="512" rx="112" fill="#24323A"/><circle cx="256" cy="292" r="118" fill="#E07A5F" clip-path="url(#lh)"/><rect x="104" y="316" width="304" height="24" rx="12" fill="#FBF7F0"/><rect x="144" y="362" width="224" height="24" rx="12" fill="#FBF7F0" opacity=".7"/><rect x="184" y="408" width="144" height="24" rx="12" fill="#FBF7F0" opacity=".45"/></svg>`,
@@ -60,6 +63,10 @@
   S.jobs = S.jobs || [];
   S.ui = S.ui || {};
   S.ui.hide = S.ui.hide || {};
+  // Draft was folded into Deadline: deadlines cover drafts and final edits
+  S.jobs.forEach(j => (j.phases || []).forEach(p => {
+    if (p.type === 'draft') { p.type = 'deadline'; if (!p.label) p.label = 'Draft'; }
+  }));
   const OLD_DEFAULTS = { pre: '#2E9E5B', shoot: '#D64541', post: '#2F6FD6', draft: '#8A94A6', deadline: '#111111' };
   S.jobs.forEach(j => j.colors && Object.keys(OLD_DEFAULTS).forEach(t => {
     if ((j.colors[t] || '').toUpperCase() === OLD_DEFAULTS[t]) j.colors[t] = TYPES[t].color;
@@ -69,11 +76,18 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); }
     catch (e) { if (e && /quota/i.test(e.name + e.message)) toast('Storage is full. Remove some storyboard images, or export a backup.'); }
   }
-  function toast(msg) {
+  function toast(msg, undo) {
     let t = document.getElementById('toast');
     if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
-    t.textContent = msg; t.className = 'show';
-    clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.className = ''; }, 3200);
+    t.innerHTML = '';
+    const sp = document.createElement('span'); sp.textContent = msg; t.appendChild(sp);
+    if (undo) {
+      const b = document.createElement('button'); b.textContent = 'Undo';
+      b.onclick = () => { clearTimeout(toast.tm); t.className = ''; undo(); };
+      t.appendChild(b);
+    }
+    t.className = 'show' + (undo ? ' act' : '');
+    clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.className = ''; }, undo ? 4500 : 3200);
   }
 
   /* ---------- Helpers ---------- */
@@ -123,6 +137,44 @@
   }
   function phaseLabel(p) { return p.label ? `${TYPES[p.type].short}: ${p.label}` : TYPES[p.type].name; }
   const openTodoCount = (job, s) => ((job.days && job.days[s] && job.days[s].todo) || []).filter(i => !i.done).length;
+  // Tags: named bits of work inside a phase (Script, Props, Friendsgiving…), each with its own days
+  const tagSpan = (p, t) => t.whole ? [p.start, p.end] : [t.start < p.start ? p.start : t.start, t.end > p.end ? p.end : t.end];
+  function tagsOn(job, s, p) {
+    p = p === undefined ? phaseAt(job, s) : p;
+    if (!p || !p.tags) return [];
+    return p.tags.filter(t => { const [a, b] = tagSpan(p, t); return a <= s && s <= b; })
+      .sort((x, y) => tagSpan(p, x)[0].localeCompare(tagSpan(p, y)[0]) || x.name.localeCompare(y.name));
+  }
+  // what a calendar square says: a deadline's label, then the day's tags
+  function labelsOf(job, s, p) {
+    p = p === undefined ? phaseAt(job, s) : p;
+    const out = [];
+    if (p && TYPES[p.type].milestone && p.label) out.push(p.label);
+    tagsOn(job, s, p).forEach(t => out.push(t.name));
+    return out;
+  }
+  const tagName = (p, id) => { const t = p && p.tags && p.tags.find(x => x.id === id); return t ? t.name : ''; };
+  // turn old single labels into tags (runs once at boot)
+  function migrateTags() {
+    let changed = false;
+    S.jobs.forEach(j => {
+      (j.phases || []).forEach(p => {
+        p.tags ||= [];
+        if (!TYPES[p.type].milestone && p.label) { p.tags.push({ id: uid(), name: p.label, start: p.start, end: p.end, whole: true }); p.label = ''; changed = true; }
+      });
+      Object.keys(j.days || {}).sort().forEach(d => {
+        const box = j.days[d];
+        if (!box || !box.title) return;
+        const p = phaseAt(j, d);
+        if (p && !TYPES[p.type].milestone) {
+          const t = p.tags.find(x => !x.whole && x.name === box.title && addDays(x.end, 1) === d);
+          if (t) t.end = d; else p.tags.push({ id: uid(), name: box.title, start: d, end: d });
+        }
+        delete box.title; changed = true;
+      });
+    });
+    if (changed) save();
+  }
   function hasMisc(job, s) {
     const d = job.days && job.days[s];
     return !!(d && ((d.todo && d.todo.length) || (d.miscNotes && d.miscNotes.length)));
@@ -176,18 +228,20 @@
   const CUR = { job: null, date: null, phase: null };
   const viewMonth = {};
   const dayTab = {};
+  const selTag = {};
 
   function go(path) { location.hash = path; }
   function route() {
     closeSheet();
     const parts = (location.hash.slice(1) || '/').split('/').filter(Boolean);
-    CUR.job = CUR.date = CUR.phase = null;
+    CUR.job = CUR.date = CUR.phase = CUR.tag = null;
     if (parts[0] === 'job') {
       const job = getJob(parts[1]);
       if (!job) { go('/'); return; }
       CUR.job = job;
       if (parts[2] === 'day' && parts[3]) { CUR.date = parts[3]; renderDay(job, parts[3]); }
       else if (parts[2] === 'board') renderBoard(job);
+      else if (parts[2] === 'assets') renderJobAssets(job);
       else renderJob(job);
     } else renderHome();
   }
@@ -205,9 +259,21 @@
   app.addEventListener('click', e => {
     const t = e.target.closest('[data-act]');
     if (!t || !app.contains(t)) return;
-    const fn = ACT[t.dataset.act];
+    const fn = ACT[t.dataset.act] || COMMON[t.dataset.act];
     if (fn) fn(t, e);
   });
+  // actions shared by every screen that shows lists or asset cards
+  const COMMON = {
+    'item-del': (t, e) => {
+      e.preventDefault(); e.stopPropagation();
+      const arr = listRef(CUR.job, t.dataset.path), i = arr.findIndex(x => x.id === t.dataset.id);
+      if (i < 0) return;
+      const [gone] = arr.splice(i, 1);
+      save(); rerender();
+      toast('Deleted', () => { arr.splice(Math.min(i, arr.length), 0, gone); save(); rerender(); });
+    },
+    'item-tag': (t, e) => { e.preventDefault(); e.stopPropagation(); itemTagSheet(t.dataset.path, t.dataset.id); },
+  };
   app.addEventListener('submit', e => {
     const f = e.target.closest('form.add-row');
     if (!f) return;
@@ -215,7 +281,9 @@
     const inp = f.querySelector('input');
     const v = inp.value.trim();
     if (!v || !CUR.job) return;
-    listRef(CUR.job, f.dataset.path).push({ id: uid(), text: v, done: false });
+    const it = { id: uid(), text: v, done: false };
+    if (CUR.tag && !f.dataset.path.startsWith('ws|job|')) it.tag = CUR.tag;
+    listRef(CUR.job, f.dataset.path).push(it);
     save();
     rerender(f.dataset.path);
   });
@@ -246,6 +314,7 @@
     const k = t.dataset.long;
     if (k === 'item') editItem(t.dataset.path, t.dataset.id);
     else if (k === 'asset') assetSheet(t.dataset.path, t.dataset.id);
+    else if (k === 'tag' && CUR.phase) tagSheet(CUR.job, CUR.phase, CUR.date, CUR.phase.tags.find(x => x.id === t.dataset.id));
   }
 
   /* =========================================================
@@ -389,17 +458,35 @@
     });
   });
 
+  /* ---------- Job assets (whole job: contracts, briefs…) ---------- */
+  function renderJobAssets(job) {
+    app.innerHTML = `
+      <header class="top">
+        <button class="icon-btn" data-act="back" aria-label="Back to calendar">${ICON.back}</button>
+        <div class="grow"><h2>Job assets</h2><div class="sub">${esc(job.name)}</div></div>
+      </header>
+      <p class="hint" style="margin-top:14px">For things that apply to the whole job: contracts, campaign briefs, quotes, brand guidelines.</p>
+      ${assetsBlock('ws|job|assets')}
+      <p class="lp-hint">Tap a card to open · long-press to edit</p>`;
+    ACT = {
+      back: () => go(`/job/${job.id}`),
+      'asset-add': el => assetSheet(el.dataset.path, null),
+    };
+  }
+
   /* ---------- Job side menu ---------- */
   function jobMenu(job) {
     const n = (job.board || []).length;
     sheet(`<div class="side-h"><div class="grow"><b>${esc(job.name)}</b>${job.client ? `<small>${esc(job.client)}</small>` : ''}</div>
         <button class="icon-btn" id="x" aria-label="Close">${ICON.close}</button></div>
       <button class="menu-item" id="sb">${ICON.board}<span class="grow">Storyboard</span>${n ? `<span class="count">${n}</span>` : ''}</button>
+      <button class="menu-item" id="as">${ICON.folder2}<span class="grow">Job assets</span>${(job.ws && job.ws.job && job.ws.job.assets || []).length ? `<span class="count">${job.ws.job.assets.length}</span>` : ''}</button>
       <button class="menu-item" id="ed">${ICON.edit}<span class="grow">Edit job</span></button>
       <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>`, el => {
       el.querySelector('#x').onclick = closeSheet;
       el.querySelector('#sb').onclick = () => { closeSheet(); go(`/job/${job.id}/board`); };
       el.querySelector('#ed').onclick = () => jobEditor(job);
+      el.querySelector('#as').onclick = () => { closeSheet(); go(`/job/${job.id}/assets`); };
       el.querySelector('#ex').onclick = () => exportJob(job);
     }, true);
   }
@@ -414,8 +501,8 @@
       <label class="f">Client</label><input id="cl" placeholder="Optional" value="${esc(draft.client)}">
       <label class="f">Type</label>
       <div class="seg" id="kind"><button data-k="video" class="${draft.kind !== 'photo' ? 'on' : ''}">${ICON.video}Video</button><button data-k="photo" class="${draft.kind === 'photo' ? 'on' : ''}">${ICON.camera}Photo</button></div>
-      <label class="f">Colours</label><div id="cols">${colorRows()}</div>
-      <button class="btn ghost small" id="reset" style="padding:10px 0">Reset to default colours</button>
+      <div class="f-row"><label class="f">Colours</label><button type="button" class="link-btn" id="reset">${ICON.reset}Reset</button></div>
+      <div id="cols">${colorRows()}</div>
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${isNew ? 'Create job' : 'Save'}</button>
       ${isNew ? '' : `<button class="btn block" id="exj">${ICON.exportUp}Export this job</button>
@@ -478,18 +565,23 @@
       let style = '', cls = 'cell', ab = '';
       const misc = hasMisc(job, s);
       const box = (job.days && job.days[s]) || {};
-      const shotOpen = p && p.type === 'shoot' && (box.shotlist || []).some(i => !i.done);
       if (p) {
         style = swatchStyle(job, p.type);
         cls += ' ph';
-        if (p.type === 'shoot' && box.title) { ab = box.title; cls += ' titled'; }
-        else if (TYPES[p.type].milestone && p.label) ab = p.label;
       }
+      const lbls = labelsOf(job, s, p || null);
+      if (lbls.length) cls += ' titled';
       const todo = openTodoCount(job, s) > 0;
-      const dotsIn = (shotOpen ? '<i class="sdot" title="Shotlist incomplete"></i>' : '') + (todo ? ICON.bang : '');
-      const dot = dotsIn ? `<span class="dots">${dotsIn}</span>` : '';
+      const dot = todo ? `<span class="dots">${ICON.bang}</span>` : '';
+      const barItems = p && p.type === 'shoot' ? box.shotlist : p && (p.type === 'pre' || p.type === 'post') ? box.todo : null;
+      let bar = '';
+      if (barItems && barItems.length) {
+        const done = barItems.filter(i => i.done).length, full = done === barItems.length;
+        bar = `<span class="sbar ${full ? 'full' : ''}" title="${p.type === 'shoot' ? 'Shots' : 'To-dos'} ${done}/${barItems.length} done"><i style="width:${done / barItems.length * 100}%;background:${full ? '#D4A72C' : colorOf(job, p.type)}"></i></span>`;
+      }
+      if (bar) cls += ' has-bar';
       if (s === t) cls += ' today';
-      cells.push(`<button class="${cls}" style="${style}" data-act="cell" data-d="${s}">${d}${dot}${ab ? `<span class="ab">${esc(ab)}</span>` : ''}</button>`);
+      cells.push(`<button class="${cls}" style="${style}" data-act="cell" data-d="${s}">${d}${dot}${bar}${lbls.length ? `<span class="ab2"><span>${esc(lbls[0])}</span>${lbls[1] ? `<span>${esc(lbls[1])}${lbls.length > 2 ? ` +${lbls.length - 2}` : ''}</span>` : ''}</span>` : ''}</button>`);
     }
     while (cells.length % 7) cells.push('<div class="cell blank"></div>');
 
@@ -498,7 +590,8 @@
       const n = diffDays(p.start, p.end) + 1;
       return `<button class="phase-row" data-act="phase" data-id="${p.id}">
         <span class="swatch" style="background:${colorOf(job, p.type)}"></span>
-        <span class="grow"><div class="pt">${esc(phaseLabel(p))}</div><div class="pd">${fmtRange(p.start, p.end)}${n > 1 ? ` · ${n} days` : ''}</div></span>
+        <span class="grow"><div class="pt">${esc(phaseLabel(p))}</div><div class="pd">${fmtRange(p.start, p.end)}${n > 1 ? ` · ${n} days` : ''}</div>
+</span>
         ${ICON.right}</button>`;
     }).join('');
 
@@ -518,7 +611,7 @@
       <div class="legend">${legend}</div>
       ${boardRow(job)}
       <div class="section-h"><h4>Timeline</h4></div>
-      ${phases || '<p class="muted small" style="margin:0 16px 10px">No phases yet. Add pre-prod, shoot days, post, draft and deadline.</p>'}
+      ${phases || '<p class="muted small" style="margin:0 16px 10px">No phases yet. Add pre-prod, shoot days, post and deadlines.</p>'}
       <button class="btn add-phase" data-act="add-phase">${ICON.plus}Add phase</button>`;
 
     ACT = {
@@ -590,7 +683,7 @@
   function phaseEditor(job, ph, startDate) {
     const isNew = !ph;
     let type = ph ? ph.type : 'pre';
-    const placeholders = { pre: 'Optional, e.g. Recce + casting', shoot: 'Optional, e.g. Main unit', post: 'Optional, e.g. Edit + grade', draft: 'e.g. Draft v1', deadline: 'e.g. Final delivery' };
+    const placeholders = { pre: 'Optional, e.g. Recce + casting', shoot: 'Optional, e.g. Main unit', post: 'Optional, e.g. Edit + grade', deadline: 'e.g. Draft v1, Final edit' };
     const chips = () => PHASE_ORDER.map(t => `<button class="chip ${t === type ? 'on' : ''}" data-t="${t}"><i class="dot" style="background:${colorOf(job, t)}"></i>${TYPES[t].short}</button>`).join('');
     sheet(`<h2 class="sh-title">${isNew ? 'Add phase' : 'Edit phase'}</h2>
       <label class="f">Type</label><div class="chips" id="chips">${chips()}</div>
@@ -607,7 +700,7 @@
           <div id="endWrap"><label class="f">End</label><input type="date" id="en" value="${ph ? ph.end : (startDate || '')}"></div>
         </div>
       </details>
-      <label class="f">Label</label><input id="lb" value="${esc(ph ? ph.label || '' : '')}">
+      <div id="lbWrap"><label class="f">Label</label><input id="lb" value="${esc(ph ? ph.label || '' : '')}"></div>
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${isNew ? 'Add to calendar' : 'Save'}</button>
       ${isNew ? '' : `<button class="btn danger block" id="del">${ICON.trash}Delete phase</button>`}`, el => {
@@ -617,6 +710,7 @@
         el.querySelector('#rbE').style.display = el.querySelector('#rarr').style.display = ms ? 'none' : '';
         el.querySelector('#sl').textContent = ms ? 'Date' : 'Start';
         el.querySelector('#lb').placeholder = placeholders[type];
+        el.querySelector('#lbWrap').style.display = ms ? '' : 'none';
       };
       const st = el.querySelector('#st'), en = el.querySelector('#en');
       let picking = ph ? 'start' : (startDate ? 'end' : 'start');
@@ -661,8 +755,8 @@
         if (e < s) { err.textContent = 'End date is before the start date.'; return; }
         const clash = job.phases.find(p => p !== ph && !(e < p.start || s > p.end));
         if (clash) { err.textContent = `Clashes with ${phaseLabel(clash)} (${fmtRange(clash.start, clash.end)}). Each day holds one phase for now.`; return; }
-        const label = el.querySelector('#lb').value.trim();
-        if (isNew) job.phases.push({ id: uid(), type, start: s, end: e, label });
+        const label = TYPES[type].milestone ? el.querySelector('#lb').value.trim() : '';
+        if (isNew) job.phases.push({ id: uid(), type, start: s, end: e, label, tags: [] });
         else Object.assign(ph, { type, start: s, end: e, label });
         sortPhases(job); save();
         viewMonth[job.id] = s.slice(0, 7);
@@ -710,32 +804,41 @@
       return o.length ? `<ul class="pv-list">${o.map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>` : '';
     };
     let body = '';
+    const notesPreview = (arr, max = 3) => {
+      const o = open(arr);
+      return o.length ? `<div class="pv-notes"><small>Notes</small><ul class="pv-list">${o.slice(0, max).map(i => `<li>${esc(i.text)}</li>`).join('')}</ul>${o.length > max ? `<small>+${o.length - max} more</small>` : ''}</div>` : '';
+    };
+    const prog = (label, arr) => {
+      const left = open(arr).length, done = arr.length - left, pct = arr.length ? done / arr.length * 100 : 0;
+      return `<div class="prog"><div class="pg-h"><b>${label}</b><span>${done}/${arr.length} done</span></div>
+        <div class="pg-bar"><i style="width:${pct}%;background:${c}"></i></div>
+        <small>${!arr.length ? 'Nothing added yet' : left ? `${left} left` : 'All done'}</small></div>`;
+    };
     if (p.type === 'shoot') {
       const shots = listRef(job, `day|${s}|shotlist`), checks = listRef(job, `day|${s}|checklist`), sched = listRef(job, `day|${s}|schedule`);
       const firstBlk = [...sched].sort((a, b) => (a.start || '').localeCompare(b.start || ''))[0];
-      body = `<div class="pv-stats">
-        <div class="stat"><b>${open(shots).length}<small class="muted" style="font-size:13px">/${shots.length}</small></b><span>Shots left</span></div>
-        <div class="stat"><b>${open(checks).length}<small class="muted" style="font-size:13px">/${checks.length}</small></b><span>Checklist left</span></div>
-        <div class="stat"><b>${firstBlk && firstBlk.start ? firstBlk.start : '—'}</b><span>${firstBlk ? esc(firstBlk.title || 'First block') : 'No schedule'}</span></div>
-      </div>${bullets(listRef(job, `day|${s}|notes`))}`;
+      body = `<div class="progs">${prog('Shots', shots)}${prog('Checklist', checks)}</div>
+        ${firstBlk ? `<p class="pv-first">${ICON.calendar}First up: <b>${firstBlk.start || ''}</b> ${esc(firstBlk.title || '')}</p>` : ''}
+        ${bullets(listRef(job, `day|${s}|notes`))}`;
     } else if (T.milestone) {
-      body = `${p.label ? `<p style="font-size:18px;font-weight:650;margin:12px 0 0">${esc(p.label)}</p>` : ''}${bullets(listRef(job, `ws|${p.id}|notes`), 4) || '<p class="muted small">No notes yet.</p>'}`;
+      const notes = listRef(job, `ws|${p.id}|notes`);
+      body = `${p.label ? `<p style="font-size:18px;font-weight:650;margin:12px 0 0">${esc(p.label)}</p>` : ''}
+        <div class="progs one">${prog('To-do', todos)}</div>${notesPreview(notes, 4)}`;
     } else {
       const notes = listRef(job, `ws|${p.id}|notes`), assets = listRef(job, `ws|${p.id}|assets`);
       const fromC = listRef(job, `ws|${p.id}|fromClient`);
-      body = `<div class="pv-stats">
-        <div class="stat"><b>${open(notes).length}</b><span>Open notes</span></div>
-        <div class="stat"><b>${assets.length}</b><span>Assets</span></div>
-        <div class="stat"><b>${open(fromC).length}</b><span>Client notes</span></div>
-      </div>${bullets(notes)}`;
+      body = `<div class="progs">${prog('To-do', todos)}${prog('Feedback', fromC)}</div>
+        <p class="pv-first">${ICON.link}${assets.length ? `<b>${assets.length}</b> asset${assets.length > 1 ? 's' : ''} saved` : 'No assets yet'}</p>
+        ${notesPreview(notes)}`;
     }
-    const dayTitle = p.type === 'shoot' && job.days && job.days[s] && job.days[s].title;
+    const dayTags = labelsOf(job, s, p);
     sheet(`<div class="pv-head">${pill}</div>
-      ${dayTitle ? `<h2 class="sh-title">${esc(dayTitle)}</h2><p class="sh-sub">${fmtLong(s)}</p>` : `<h2 class="sh-title">${fmtLong(s)}</h2>`}
-      ${p.label && !T.milestone ? `<p class="sh-sub">${esc(p.label)}</p>` : ''}
+      <h2 class="sh-title">${fmtLong(s)}</h2>
+      ${dayTags.length ? `<div class="pv-tags">${dayTags.map(t => `<span class="tchip static">${esc(t)}</span>`).join('')}</div>` : ''}
+
       ${body}
       <button class="pv-misc" id="misc">${openTodos.length ? ICON.bang : ICON.check}
-        <span>${todos.length ? (openTodos.length ? `To-do · ${openTodos.length} of ${todos.length} open` : 'To-do · all done') : 'Add a to-do'}</span>${ICON.right}</button>
+        <span>${!todos.length ? 'Add a to-do' : p.type !== 'shoot' ? 'Open to-dos' : openTodos.length ? `To-do · ${openTodos.length} of ${todos.length} open` : 'To-do · all done'}</span>${ICON.right}</button>
       <button class="btn primary block" id="open">Open full day</button>
       <button class="btn block" id="edit">${ICON.edit}Edit phase</button>`, el => {
       el.querySelector('#open').onclick = () => { closeSheet(); go(`/job/${job.id}/day/${s}`); };
@@ -753,16 +856,17 @@
     const [scope, , field] = path.split('|');
     const hideKey = `${scope}|${field}`;
     const hide = !!S.ui.hide[hideKey];
-    const doneCount = arr.filter(i => i.done).length;
+    const pool = CUR.tag ? arr.filter(i => i.tag === CUR.tag) : arr;
+    const doneCount = pool.filter(i => i.done).length;
     const style = opts.style || 'bullet';
-    const shown = hide ? arr.filter(i => !i.done) : arr;
+    const shown = hide ? pool.filter(i => !i.done) : pool;
     const items = shown.map(i => {
       const num = arr.indexOf(i) + 1;
       const mark = style === 'check' ? `<span class="mark check"><span>${ICON.check}</span></span>`
         : style === 'num' ? `<span class="mark num">${num}</span>` : '<span class="mark bullet"></span>';
       const fr = i.sb && (job.board || []).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
-      return `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}">${mark}<span class="txt">${esc(i.text)}</span>${thumb}</li>`;
+      return `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}">${mark}<span class="txt">${esc(i.text)}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn" data-act="hide" data-k="${hideKey}">${hide ? ICON.eye + `Show done (${doneCount})` : ICON.eyeOff + 'Hide done'}</button>` : '';
     return `<section class="panel">
@@ -772,10 +876,23 @@
     </section>`;
   }
 
+  // tag button (All view, inside a phase) + delete button for a list item or asset card
+  function itemActs(path, it) {
+    let tagBtn = '';
+    if (CUR.phase && !CUR.tag && !path.startsWith('ws|job|')) {
+      const tg = it.tag ? tagName(CUR.phase, it.tag) : '';
+      tagBtn = tg ? `<button class="itag ib" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}">${ICON.tag}${esc(tg)}</button>`
+        : `<button class="ibtn" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}" aria-label="Tag">${ICON.tag}</button>`;
+    }
+    return `<span class="iacts">${tagBtn}<button class="ibtn" data-act="item-del" data-path="${esc(path)}" data-id="${it.id}" aria-label="Delete">${ICON.close}</button></span>`;
+  }
   function assetsBlock(path) {
-    const arr = listRef(CUR.job, path);
-    const cards = arr.map(a => `<a class="asset" href="${esc(a.url)}" target="_blank" rel="noopener" data-long="asset" data-path="${esc(path)}" data-id="${a.id}">
-        <span class="ai">${assetIcon(a.url)}</span><span class="nm">${esc(a.name)}</span><span class="dm">${esc(domainOf(a.url))}</span></a>`).join('');
+    const all = listRef(CUR.job, path);
+    const arr = CUR.tag ? all.filter(a => a.tag === CUR.tag) : all;
+    const cards = arr.map(a => {
+      return `<a class="asset" href="${esc(a.url)}" target="_blank" rel="noopener" data-long="asset" data-path="${esc(path)}" data-id="${a.id}">
+        <span class="a-top"><span class="ai">${assetIcon(a.url)}</span>${itemActs(path, a)}</span><span class="nm">${esc(a.name)}</span><span class="dm">${esc(domainOf(a.url))}</span></a>`;
+    }).join('');
     return `<div class="assets">${cards}<button class="asset add" data-act="asset-add" data-path="${esc(path)}">${ICON.plus}Add link</button></div>`;
   }
 
@@ -838,6 +955,9 @@
     const dates = scheduledDates(job);
     const prevD = dates.filter(d => d < s).pop(), nextD = dates.find(d => d > s);
 
+    const dayTagList = p ? tagsOn(job, s, p) : [];
+    const selKey = p ? `${job.id}|${p.id}` : '';
+    CUR.tag = p && selTag[selKey] && dayTagList.some(t => t.id === selTag[selKey]) ? selTag[selKey] : null;
     let content = '';
     const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Things to do or deliver on this day.' });
     if (tab === 'notes') {
@@ -867,8 +987,13 @@
         <button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button>
         <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
       </header>
-      <div class="day-chip"><span class="pill" style="${swatchStyle(job, p ? p.type : 'misc')}">${T.short}${total > 1 ? ` · Day ${n} of ${total}` : ''}</span>${p && p.label && !T.milestone ? `<span>${esc(p.label)}</span>` : ''}</div>
-      ${p && p.type === 'shoot' ? `<div class="title-wrap">${ICON.edit}<input id="dtitle" maxlength="60" placeholder="Add a title, e.g. Friendsgiving" value="${esc((job.days && job.days[s] && job.days[s].title) || '')}" enterkeyhint="done"></div>` : ''}
+      <div class="day-chip"><span class="pill" style="${swatchStyle(job, p ? p.type : 'misc')}">${T.short}${total > 1 ? ` · Day ${n} of ${total}` : ''}</span></div>
+      ${p ? `<div class="tagbar">
+        <button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="tag" data-id="">All</button>
+        ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-long="tag">${esc(t.name)}</button>`).join('')}
+        <button class="tchip add" data-act="tag-add">${ICON.plus}Tag</button>
+        ${CUR.tag ? `<button class="tchip edit" data-act="tag-edit" aria-label="Edit tag">${ICON.edit}</button>` : ''}
+      </div>` : ''}
       ${tabs.length > 1 ? `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${k === 'notes' && openTodoCount(job, s) ? ICON.bang : ''}</button>`).join('')}</div>` : '<div style="height:14px"></div>'}
       ${content}
       ${tab === 'schedule' ? '' : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : 'Tap to strike out · long-press to edit'}</p>`}`;
@@ -892,11 +1017,106 @@
       board: () => go(`/job/${job.id}/board`),
       'sched-edit': (el, e) => { e.stopPropagation(); schedSheet(`day|${s}|schedule`, el.dataset.id); },
     };
-    const dt = $('#dtitle');
-    if (dt) {
-      dt.addEventListener('input', () => { ((job.days ||= {})[s] ||= {}).title = dt.value.trim(); save(); });
-      dt.addEventListener('keydown', e => { if (e.key === 'Enter') dt.blur(); });
-    }
+    ACT.tag = el => { selTag[selKey] = el.dataset.id || null; rerender(); };
+    ACT['tag-add'] = () => tagSheet(job, p, s, null);
+    ACT['tag-edit'] = () => tagSheet(job, p, s, p.tags.find(t => t.id === CUR.tag));
+  }
+
+  /* ---------- Tags ---------- */
+  function stripTag(job, p, id) {
+    const clear = box => box && Object.values(box).forEach(v => Array.isArray(v) && v.forEach(i => { if (i && i.tag === id) delete i.tag; }));
+    clear(job.ws && job.ws[p.id]);
+    for (let d = p.start; d <= p.end; d = addDays(d, 1)) clear(job.days && job.days[d]);
+  }
+  function itemTagSheet(path, id) {
+    const job = CUR.job, p = CUR.phase;
+    const it = p && listRef(job, path).find(x => x.id === id);
+    if (!it) return;
+    const tags = p.tags || [];
+    const rows = [{ id: '', name: 'No tag' }, ...tags].map(t => {
+      const on = (it.tag || '') === t.id;
+      return `<div class="trow ${on ? 'on' : ''}">
+        <button class="tpick" data-t="${t.id}"><span class="tk">${on ? ICON.check : ''}</span><span class="grow">${esc(t.name)}${t.id ? `<small>${fmtRange(...tagSpan(p, t))}</small>` : ''}</span></button>
+        ${t.id ? `<button class="icon-btn" data-e="${t.id}" aria-label="Edit tag">${ICON.edit}</button>` : ''}</div>`;
+    }).join('');
+    sheet(`<h2 class="sh-title">Tag</h2><p class="sh-sub">${esc(it.text || it.name || '')}</p>
+      <div class="tlist">${rows}</div>
+      <button class="btn block" id="nt">${ICON.plus}New tag</button>`, el => {
+      el.querySelectorAll('.tpick').forEach(b => b.onclick = () => {
+        if (b.dataset.t) it.tag = b.dataset.t; else delete it.tag;
+        save(); closeSheet(); rerender();
+      });
+      el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => tagSheet(job, p, CUR.date, tags.find(t => t.id === b.dataset.e)));
+      el.querySelector('#nt').onclick = () => tagSheet(job, p, CUR.date, null, t => { it.tag = t.id; });
+    });
+  }
+  function tagSheet(job, p, s, tag, onCreate) {
+    const multi = p.start !== p.end;
+    let scope = !multi ? 'day' : !tag ? 'day' : tag.whole ? 'phase' : tag.start === tag.end ? 'day' : 'range';
+    let [a, b] = tag && !tag.whole ? tagSpan(p, tag) : [s, s], picking = 'start';
+    const segBtn = (k, l) => `<button type="button" data-k="${k}" class="${scope === k ? 'on' : ''}">${l}</button>`;
+    sheet(`<h2 class="sh-title">${tag ? 'Edit tag' : 'New tag'}</h2>
+      <p class="sh-sub">Tags show on the calendar. Tap one on a day to see only its notes, assets and to-dos.</p>
+      <input id="tv" maxlength="40" placeholder="e.g. Script, Props, Friendsgiving" value="${esc(tag ? tag.name : '')}">
+      ${multi ? `<label class="f">Days</label>
+        <div class="seg" id="scope">${segBtn('day', 'This day')}${segBtn('range', 'Pick days')}${segBtn('phase', 'Whole phase')}</div>
+        <div class="mini" id="tmini" style="${scope === 'range' ? '' : 'display:none'}"></div>` : ''}
+      <div class="err" id="err"></div>
+      <button class="btn primary block" id="sv">${tag ? 'Save' : 'Add tag'}</button>
+      ${tag ? `<button class="btn danger block" id="del">${ICON.trash}Delete tag</button>` : ''}`, el => {
+      const err = el.querySelector('#err');
+      if (multi) {
+        const box = el.querySelector('#tmini');
+        const mc = mountMini(box, {
+          job, exclude: p, ym: a.slice(0, 7),
+          color: () => colorOf(job, p.type),
+          range: () => [a, b],
+          hint: () => picking === 'end' ? 'Tap the last day.' : 'Tap the first day, then the last day.',
+          pick: d => {
+            if (d < p.start || d > p.end) { err.textContent = `Pick days inside this phase (${fmtRange(p.start, p.end)}).`; return false; }
+            err.textContent = '';
+            if (picking === 'start' || d < a) { a = b = d; picking = 'end'; } else { b = d; picking = 'start'; }
+          },
+        });
+        el.querySelectorAll('#scope button').forEach(bt => bt.onclick = () => {
+          scope = bt.dataset.k;
+          el.querySelectorAll('#scope button').forEach(x => x.classList.toggle('on', x === bt));
+          box.style.display = scope === 'range' ? '' : 'none';
+          err.textContent = '';
+          if (scope === 'range') mc.render();
+        });
+      }
+      const tv = el.querySelector('#tv');
+      el.querySelector('#sv').onclick = () => {
+        const name = tv.value.trim();
+        if (!name) { err.textContent = 'Give the tag a name.'; tv.focus(); return; }
+        const days = scope === 'phase' ? { start: p.start, end: p.end, whole: true }
+          : scope === 'range' ? { start: a, end: b, whole: false } : { start: s, end: s, whole: false };
+        p.tags ||= [];
+        if (tag) Object.assign(tag, { name }, days);
+        else { const t = { id: uid(), name, ...days }; p.tags.push(t); if (onCreate) onCreate(t); else selTag[`${job.id}|${p.id}`] = t.id; }
+        save(); closeSheet(); rerender();
+      };
+      tv.addEventListener('keydown', e => { if (e.key === 'Enter') el.querySelector('#sv').click(); });
+      if (tag) el.querySelector('#del').onclick = () => confirmSheet('Delete this tag?', `"${tag.name}" comes off the calendar. Its notes, assets and to-dos stay, untagged.`, 'Delete tag', () => {
+        stripTag(job, p, tag.id);
+        p.tags = p.tags.filter(t => t !== tag);
+        save(); rerender();
+      });
+      if (!tag) setTimeout(() => tv.focus(), 250);
+    });
+  }
+  // tag picker used in item / asset editors
+  function tagPicker(cur) {
+    const p = CUR.phase;
+    if (!p || !(p.tags || []).length) return '';
+    return `<label class="f">Tag</label><div class="chips" id="tagpick">${[{ id: '', name: 'None' }, ...p.tags].map(t => `<button type="button" class="chip ${(cur || '') === t.id ? 'on' : ''}" data-t="${t.id}">${esc(t.name)}</button>`).join('')}</div>`;
+  }
+  function bindTagPicker(el, set) {
+    el.querySelectorAll('#tagpick .chip').forEach(c => c.onclick = () => {
+      set(c.dataset.t || null);
+      el.querySelectorAll('#tagpick .chip').forEach(x => x.classList.toggle('on', x === c));
+    });
   }
 
   /* ---------- Item / asset / schedule editors ---------- */
@@ -908,13 +1128,16 @@
     const done = () => { save(); closeSheet(); rerender(); };
     sheet(`<h2 class="sh-title">Edit</h2>
       <textarea id="tx" rows="3">${esc(it.text)}</textarea>
+      ${path.startsWith('ws|job|') ? '' : tagPicker(it.tag)}
       <div class="row-btns">
         <button class="btn" id="up" ${i === 0 ? 'disabled' : ''}>${ICON.up}Move up</button>
         <button class="btn" id="dn" ${i === arr.length - 1 ? 'disabled' : ''}>${ICON.down}Move down</button>
       </div>
       <button class="btn primary block" id="sv">Save</button>
       <button class="btn danger block" id="del">${ICON.trash}Delete</button>`, el => {
-      el.querySelector('#sv').onclick = () => { const v = el.querySelector('#tx').value.trim(); if (v) it.text = v; done(); };
+      let tg = it.tag || null;
+      bindTagPicker(el, v => { tg = v; });
+      el.querySelector('#sv').onclick = () => { const v = el.querySelector('#tx').value.trim(); if (v) it.text = v; if (tg) it.tag = tg; else delete it.tag; done(); };
       el.querySelector('#up').onclick = () => { arr.splice(i, 1); arr.splice(i - 1, 0, it); done(); };
       el.querySelector('#dn').onclick = () => { arr.splice(i, 1); arr.splice(i + 1, 0, it); done(); };
       el.querySelector('#del').onclick = () => { arr.splice(i, 1); done(); };
@@ -927,14 +1150,20 @@
     sheet(`<h2 class="sh-title">${item ? 'Edit link' : 'Add link'}</h2>
       <label class="f">Name</label><input id="nm" placeholder="e.g. Moodboard" value="${esc(item ? item.name : '')}">
       <label class="f">Link</label><input id="url" type="url" inputmode="url" placeholder="Paste a link" value="${esc(item ? item.url : '')}">
+      ${path.startsWith('ws|job|') ? '' : tagPicker(item ? item.tag : CUR.tag)}
       <div class="err" id="err"></div>
       <button class="btn primary block" id="sv">${item ? 'Save' : 'Add card'}</button>
       ${item ? `<a class="btn block" href="${esc(item.url)}" target="_blank" rel="noopener">${ICON.open}Open link</a><button class="btn danger block" id="del">${ICON.trash}Delete</button>` : ''}`, el => {
+      let tg = item ? item.tag || null : CUR.tag;
+      bindTagPicker(el, v => { tg = v; });
       el.querySelector('#sv').onclick = () => {
         const url = normUrl(el.querySelector('#url').value);
         if (!url) { el.querySelector('#err').textContent = 'Paste a link first.'; return; }
         const name = el.querySelector('#nm').value.trim() || domainOf(url);
-        if (item) Object.assign(item, { name, url }); else arr.push({ id: uid(), name, url });
+        const rec = item || { id: uid() };
+        Object.assign(rec, { name, url });
+        if (tg && !path.startsWith('ws|job|')) rec.tag = tg; else delete rec.tag;
+        if (!item) arr.push(rec);
         save(); closeSheet(); rerender();
       };
       if (item) el.querySelector('#del').onclick = () => { arr.splice(arr.indexOf(item), 1); save(); closeSheet(); rerender(); };
@@ -983,7 +1212,7 @@
     sortPhases(job).filter(p => p.type === 'shoot').forEach(p => { for (let d = p.start; d <= p.end; d = addDays(d, 1)) out.push(d); });
     return out;
   }
-  const dayName = (job, d) => { const t = job.days && job.days[d] && job.days[d].title; return t ? `${fmtShort(d)} · ${t}` : fmtDay(d); };
+  const dayName = (job, d) => { const t = labelsOf(job, d); return t.length ? `${fmtShort(d)} · ${t.join(', ')}` : fmtDay(d); };
   const frameText = f => f.title || (f.note || '').split('\n')[0] || 'Storyboard frame';
   function linkedItem(job, f) {
     if (!f.day || !f.itemId) return null;
@@ -1162,6 +1391,7 @@
   }
 
   /* ---------- Boot ---------- */
+  migrateTags();
   route();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
