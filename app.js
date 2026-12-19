@@ -386,7 +386,7 @@
     if (jb && pb) pb.style.top = jb.getBoundingClientRect().height + 'px';
     const ds = app.querySelector('.daysticky');
     if (ds && jb) {
-      const top = jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0);
+      const top = jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0) - 2; // tucks the section line under the path bar when pinned
       ds.style.top = top + 'px';
       // the soft fade under the pinned bar only shows once it's actually pinned
       const tgt = document.getElementById('vp') || window;
