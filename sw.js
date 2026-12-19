@@ -1,4 +1,4 @@
-const CACHE = 'susunset-v15';
+const CACHE = 'susunset-v16';
 const FILES = ['./', './index.html', './style.css', './app.js', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
