@@ -1264,3 +1264,6 @@ textarea.nhidden { display: none !important; }
 .jumpwrap { position: sticky; top: 0; height: 0; z-index: 4; display: flex; justify-content: center; pointer-events: none; }
 .jumpwrap .jumpill { position: relative; left: auto; margin-top: 14px; transform: translateY(-6px); }
 .jumpwrap .jumpill.show { transform: none; }
+.cell { font-size: 6px; line-height: 8px; }
+.cell .dots { top: 5px; height: 10px; }
+.cell .dltext svg { position: relative; top: -0.7px; }
