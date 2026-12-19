@@ -1277,3 +1277,14 @@ textarea.nhidden { display: none !important; }
 .tl .tl-b.short .bm, .tl .tl-b.short .bn { display: none; }
 .tl .lane { bottom: auto; height: calc(100% - 14px); }
 .tl .tl-b { border: 1px solid rgba(36, 50, 58, .13); border-left: 3px solid var(--c); }
+/* slightly bigger day squares: tighter outer margins and gaps, a touch taller; bigger numbers */
+.msec .grid, .msec .dow { padding-left: 8px; padding-right: 8px; gap: 3px; }
+.cell { aspect-ratio: 1 / 1.22; font-size: 9px; line-height: 11px; }
+.cell .dots { top: 6px; height: 11px; }
+/* squares a little bigger again; contents back to their earlier sizes */
+.cell { aspect-ratio: 1 / 1.3; font-size: 6px; line-height: 8px; }
+.cell .dots { top: 5px; height: 10px; }
+/* bigger squares with the 9px numbers */
+.cell { aspect-ratio: 1 / 1.3; font-size: 9px; line-height: 11px; }
+.cell .dots { top: 6px; height: 11px; }
+.msec .grid, .msec .dow { gap: 2px; }
