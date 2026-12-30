@@ -596,18 +596,22 @@
     };
   }
 
+  const settingsRows = () => `<label class="f set-h">Settings</label>
+      <button class="menu-item" id="ro">${ICON.reset}<span class="grow">Carry over to-dos<small class="mi-sub">Unticked to-dos move to today, in every job, until done.</small></span><span class="sw ${rollOn() ? 'on' : ''}"><i></i></span></button>`;
+  function bindSettings(el) {
+    el.querySelector('#ro').onclick = () => {
+      S.settings = { ...(S.settings || {}), rollTodo: !rollOn() };
+      el.querySelector('#ro .sw').classList.toggle('on', rollOn());
+      const n = S.jobs.reduce((a, j) => a + rollTodos(j), 0); save();
+      if (n) { toast(`${n} to-do${n > 1 ? 's' : ''} moved to today`); if (CUR.job) rerender(); }
+    };
+  }
   function homeMenu() {
     sheet(`<h2 class="sh-title">SusunSet</h2><p class="sh-sub">Jobs are saved on this device only. Export to move them to another device, or to keep a backup.</p>
       <button class="menu-item" id="exp">${ICON.exportUp}Export all jobs</button>
-      <label class="f" style="margin-top:18px">Settings</label>
-      <button class="menu-item" id="ro">${ICON.reset}<span class="grow">Carry over unticked to-dos<small class="mi-sub">Unfinished to-dos from past days move to today, in every job, until you tick them off.</small></span><span class="sw ${rollOn() ? 'on' : ''}"><i></i></span></button>
+${settingsRows()}
       <p class="muted small" style="margin:12px 2px 0">To bring a job or backup in, tap + on the home screen, then Import job.</p>`, el => {
-      el.querySelector('#ro').onclick = () => {
-        S.settings = { ...(S.settings || {}), rollTodo: !rollOn() };
-        el.querySelector('#ro .sw').classList.toggle('on', rollOn());
-        const n = S.jobs.reduce((a, j) => a + rollTodos(j), 0); save();
-        if (n) toast(`${n} to-do${n > 1 ? 's' : ''} moved to today`);
-      };
+      bindSettings(el);
       el.querySelector('#exp').onclick = () => exportSheet('All jobs', `susunset-backup-${today()}.json`,
         { susunset: 'backup', version: 1, exported: today(), jobs: S.jobs });
     });
@@ -1219,6 +1223,7 @@
       <button class="menu-item" id="as">${ICON.folder2}<span class="grow">Job folder</span>${gearMissing(job) ? ICON.bang : ''}</button>
       <button class="menu-item" id="ed">${ICON.edit}<span class="grow">Edit job</span></button>
       <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>
+      ${settingsRows()}
       <button class="menu-item danger side-del" id="dj">${ICON.trash}<span class="grow">Delete job</span></button>`, el => {
       el.querySelector('#dj').onclick = () => confirmSheet('Delete this job?', `"${job.name}" and everything in it (phases, notes, assets, storyboard) will be gone for good. Export it first if you might want it back.`, 'Delete job', () => {
         S.jobs = S.jobs.filter(j => j !== job); save(); go('/'); route(); toast('Job deleted');
@@ -1230,6 +1235,7 @@
 
       el.querySelector('#as').onclick = () => { closeSheet(); go(`/job/${job.id}/assets`); };
       el.querySelector('#ex').onclick = () => exportJob(job);
+      bindSettings(el);
     }, true);
   }
 
@@ -3099,7 +3105,41 @@
   /* ---------- Boot ---------- */
   migrateTags();
   route();
+  /* ---------- Updates ----------
+     APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
+  const APP_V = 25;
+  const CHANGES = {
+    25: ['Unticked to-dos carry forward to today automatically (switch it off under Settings in the ⋮ menu)',
+      'Long-press a to-do to move it to the previous day, next day or any day',
+      'Today now has a ring on the calendar',
+      'Slightly darker background',
+      'Updates now install on their own when you open the app, so no more removing and re-adding it'],
+  };
+  function whatsNew() {
+    const seen = S.ui.seenV || 0;
+    if (seen >= APP_V) return;
+    S.ui.seenV = APP_V; save();
+    const items = Object.keys(CHANGES).map(Number).filter(v => v > seen).sort((a, b) => b - a).flatMap(v => CHANGES[v]);
+    if (!seen && !S.jobs.length) return; // brand-new install: nothing to announce
+    if (!items.length) return;
+    sheet(`<h2 class="sh-title">SusunSet Updated!</h2>
+      <ul class="wn">${items.map(t => `<li><span class="wn-i">${ICON.checkSm}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+      <button class="btn primary block" id="ok">Got it</button>`, el => { el.querySelector('#ok').onclick = closeSheet; });
+  }
+  whatsNew();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      // The home-screen app often resumes without reloading. When it comes back, check for a newer version.
+      const check = () => fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+        const m = t.match(/susunset-v(\d+)/); const v = m ? +m[1] : 0;
+        if (v <= APP_V) return;
+        reg.update().catch(() => {});
+        if (sessionStorage.getItem('ss-reload') === String(v)) return; // only try once per version
+        sessionStorage.setItem('ss-reload', String(v));
+        setTimeout(() => location.reload(), 300);
+      }).catch(() => {});
+      check();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    }).catch(() => {});
   }
 })();

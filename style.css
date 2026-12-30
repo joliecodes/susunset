@@ -1301,3 +1301,10 @@ textarea.nhidden { display: none !important; }
 .sw.on i { transform: translateX(16px); }
 /* today: ring sits inside the square (cells clip overflow) */
 .cell.today::after { inset: 0; border-radius: inherit; border: 2px solid var(--accent); }
+/* what's new */
+.wn { list-style: none; margin: 8px 0 18px; padding: 0; }
+.wn li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
+.wn li:last-child { border-bottom: 0; }
+.wn-i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.wn-i svg { width: 12px; height: 12px; }
+.set-h { margin-top: 18px !important; }
