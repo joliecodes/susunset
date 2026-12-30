@@ -362,8 +362,23 @@
   const selTag = {};
 
   function go(path) { location.hash = path; }
+  const rollOn = () => !(S.settings && S.settings.rollTodo === false);
+  function rollTodos(job) {
+    if (!rollOn() || !job.days) return 0;
+    const t = today(); let n = 0;
+    Object.keys(job.days).filter(d => d < t).sort().forEach(d => {
+      const arr = job.days[d].todo; if (!arr || !arr.length) return;
+      const keep = arr.filter(i => i.done), move = arr.filter(i => !i.done);
+      if (!move.length) return;
+      job.days[d].todo = keep;
+      const dest = listRef(job, `day|${t}|todo`);
+      move.forEach(i => { if (!i.from) i.from = d; dest.push(i); n++; });
+    });
+    return n;
+  }
   function route() {
     closeSheet();
+    if (S.jobs.reduce((a, j) => a + rollTodos(j), 0)) save();
     const parts = (location.hash.slice(1) || '/').split('/').filter(Boolean);
     CUR.job = CUR.date = CUR.phase = CUR.tag = null; CUR.noTag = false; CUR.folder = false;
     if (parts[0] === 'job') {
@@ -584,7 +599,15 @@
   function homeMenu() {
     sheet(`<h2 class="sh-title">SusunSet</h2><p class="sh-sub">Jobs are saved on this device only. Export to move them to another device, or to keep a backup.</p>
       <button class="menu-item" id="exp">${ICON.exportUp}Export all jobs</button>
+      <label class="f" style="margin-top:18px">Settings</label>
+      <button class="menu-item" id="ro">${ICON.reset}<span class="grow">Carry over unticked to-dos<small class="mi-sub">Unfinished to-dos from past days move to today, in every job, until you tick them off.</small></span><span class="sw ${rollOn() ? 'on' : ''}"><i></i></span></button>
       <p class="muted small" style="margin:12px 2px 0">To bring a job or backup in, tap + on the home screen, then Import job.</p>`, el => {
+      el.querySelector('#ro').onclick = () => {
+        S.settings = { ...(S.settings || {}), rollTodo: !rollOn() };
+        el.querySelector('#ro .sw').classList.toggle('on', rollOn());
+        const n = S.jobs.reduce((a, j) => a + rollTodos(j), 0); save();
+        if (n) toast(`${n} to-do${n > 1 ? 's' : ''} moved to today`);
+      };
       el.querySelector('#exp').onclick = () => exportSheet('All jobs', `susunset-backup-${today()}.json`,
         { susunset: 'backup', version: 1, exported: today(), jobs: S.jobs });
     });
@@ -1204,6 +1227,7 @@
       el.querySelector('#sb').onclick = () => { closeSheet(); go(`/job/${job.id}/board`); };
       el.querySelector('#yv').onclick = () => { closeSheet(); yearSheet(job, +(viewMonth[job.id] || today().slice(0, 7)).slice(0, 4)); };
       el.querySelector('#ed').onclick = () => jobEditor(job);
+
       el.querySelector('#as').onclick = () => { closeSheet(); go(`/job/${job.id}/assets`); };
       el.querySelector('#ex').onclick = () => exportJob(job);
     }, true);
@@ -1762,7 +1786,7 @@
         : style === 'num' ? `<span class="mark num">${num}</span>` : '<span class="mark bullet"></span>';
       const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
-      return `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}">${mark}<span class="txt">${esc(i.text)}</span>${thumb}${itemActs(path, i)}</li>`;
+      return `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}">${mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn" data-act="hide" data-k="${hideKey}">${hide ? ICON.eye + `Show done (${doneCount})` : ICON.eyeOff + 'Hide done'}</button>` : '';
     return `<section class="panel">
@@ -2416,17 +2440,22 @@
       ${/^day\|[^|]+\|checklist$/.test(path) ? `<label class="f">Move to</label><div class="row-btns" style="margin-top:0">
         <button class="btn" id="mg">${ICON.box}Gear</button><button class="btn" id="ma">${ICON.folder}Assets</button></div>
         <p class="muted small" style="margin:6px 2px 0">Moves it into the job folder, so you can add it to other days too.</p>` : ''}
-      <div class="row-btns">
+      ${/^day\|[^|]+\|todo$/.test(path) ? `<label class="f">Move to</label><div class="row-btns mv-day" style="margin-top:0">
+        <button class="btn" id="mp" ${rollOn() && addDays(path.split('|')[1], -1) < today() ? 'disabled' : ''}>${ICON.left}Prev day</button><button class="btn" id="mn">Next day${ICON.right}</button>
+        <label class="btn mv-pick">${ICON.calendar}Pick<input type="date" id="mdt" value="${path.split('|')[1]}" ${rollOn() ? `min="${today()}"` : ''}></label></div>` : ''}
+      ${/^day\|[^|]+\|todo$/.test(path) ? '' : `<div class="row-btns">
         <button class="btn" id="up" ${i === 0 ? 'disabled' : ''}>${ICON.up}Move up</button>
         <button class="btn" id="dn" ${i === arr.length - 1 ? 'disabled' : ''}>${ICON.down}Move down</button>
-      </div>
+      </div>`}
       <button class="btn primary block" id="sv">Save</button>
       <button class="btn danger block" id="del">${ICON.trash}Delete</button>`, el => {
       let tg = it.tag || null;
       bindTagPicker(el, v => { tg = v; });
       el.querySelector('#sv').onclick = () => { const v = el.querySelector('#tx').value.trim(); if (v) it.text = v; if (tg) it.tag = tg; else delete it.tag; done(); };
-      el.querySelector('#up').onclick = () => { arr.splice(i, 1); arr.splice(i - 1, 0, it); done(); };
-      el.querySelector('#dn').onclick = () => { arr.splice(i, 1); arr.splice(i + 1, 0, it); done(); };
+      if (el.querySelector('#up')) {
+        el.querySelector('#up').onclick = () => { arr.splice(i, 1); arr.splice(i - 1, 0, it); done(); };
+        el.querySelector('#dn').onclick = () => { arr.splice(i, 1); arr.splice(i + 1, 0, it); done(); };
+      }
       el.querySelector('#del').onclick = () => { arr.splice(i, 1); done(); };
       const moveTo = kind => {
         const d = path.split('|')[1];
@@ -2437,6 +2466,19 @@
         arr.splice(arr.indexOf(it), 1); done();
         toast(`Moved to ${kind === 'gear' ? 'Gear' : 'Assets'}`);
       };
+      if (el.querySelector('#mp')) {
+        const d0 = path.split('|')[1];
+        const mv = d => {
+          if (!d || d === d0) return;
+          if (rollOn() && d < today()) { toast('Unticked to-dos carry over to today, so pick today or later.'); return; }
+          const v = el.querySelector('#tx').value.trim(); if (v) it.text = v;
+          arr.splice(arr.indexOf(it), 1); delete it.from;
+          listRef(CUR.job, `day|${d}|todo`).push(it); done(); toast(`Moved to ${fmtDot(d)}`);
+        };
+        el.querySelector('#mp').onclick = () => mv(addDays(d0, -1));
+        el.querySelector('#mn').onclick = () => mv(addDays(d0, 1));
+        el.querySelector('#mdt').onchange = e => mv(e.target.value);
+      }
       if (el.querySelector('#mg')) { el.querySelector('#mg').onclick = () => moveTo('gear'); el.querySelector('#ma').onclick = () => moveTo('assets'); }
     });
   }
