@@ -26,6 +26,7 @@
     charge: sv('<rect x="2.5" y="5" width="16.5" height="14" rx="3"/><path d="M22 10v4"/><path d="M12.2 7.5 8.6 12.6h3.8L9.8 16.8"/>'),
     more: sv('<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>'),
     check: sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'stroke-width="3"'),
+    copy: sv('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>'),
     trash: sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
     up: sv('<path d="M12 19V5M6 11l6-6 6 6"/>'),
     down: sv('<path d="M12 5v14M6 13l6 6 6-6"/>'),
@@ -344,6 +345,33 @@
   }
   new MutationObserver(() => document.querySelectorAll('textarea#nt:not([data-nw])').forEach(noteWidget)).observe(document.body, { childList: true, subtree: true });
   function closeSheet() { sheetRoot.classList.remove('open'); sheetRoot.innerHTML = ''; sheetStack = []; sheetCur = null; }
+  function schedCopySheet(job, s) {
+    const src = listRef(job, `day|${s}|schedule`);
+    const shootDays = [];
+    job.phases.filter(p => p.type === 'shoot').forEach(p => { for (let d = p.start; d <= p.end; d = addDays(d, 1)) if (d !== s) shootDays.push(d); });
+    shootDays.sort();
+    sheet(`<h2 class="sh-title">Copy schedule</h2><p class="sh-sub">${src.length} block${src.length > 1 ? 's' : ''} from ${fmtDot(s)}. Pick the day to copy to.</p>
+      ${shootDays.length ? `<label class="f">Shoot days</label><div class="chips" id="cdays">${shootDays.map(d => `<button type="button" class="chip" data-d="${d}">${fmtDot(d)}</button>`).join('')}</div>` : `<p class="muted small">There are no other shoot days in this job yet. Add one from the calendar first.</p>`}
+      <div id="cmode"></div>`, el => {
+      const pick = d => {
+        if (!d || d === s) return;
+        if (!isShootDay(job, d)) { toast('Schedules only show on shoot days. Pick a shoot day.'); return; }
+        el.querySelectorAll('#cdays .chip').forEach(c => c.classList.toggle('on', c.dataset.d === d));
+        const dest = listRef(job, `day|${d}|schedule`);
+        const doCopy = replace => {
+          if (replace) dest.splice(0, dest.length);
+          src.forEach(b => dest.push({ ...JSON.parse(JSON.stringify(b)), id: uid() }));
+          save(); closeSheet(); rerender(); toast(`Copied to ${fmtDot(d)}`);
+        };
+        if (!dest.length) { doCopy(false); return; }
+        el.querySelector('#cmode').innerHTML = `<p class="sh-sub" style="margin-top:14px">${fmtDot(d)} already has ${dest.length} block${dest.length > 1 ? 's' : ''}.</p>
+          <div class="row-btns"><button class="btn" id="cadd">Add to it</button><button class="btn danger" id="crep">Replace it</button></div>`;
+        el.querySelector('#cadd').onclick = () => doCopy(false);
+        el.querySelector('#crep').onclick = () => doCopy(true);
+      };
+      el.querySelectorAll('#cdays .chip').forEach(c => c.onclick = () => pick(c.dataset.d));
+    });
+  }
   function confirmSheet(title, msg, okLabel, onOk) {
     sheet(`<h2 class="sh-title">${esc(title)}</h2><p class="sh-sub">${esc(msg)}</p>
       <button class="btn danger block" id="ok">${ICON.trash}${esc(okLabel)}</button>
@@ -1899,6 +1927,7 @@ ${settingsRows()}
 
   let schedScroll = true;
   let SCROLL_SET = null;
+  let schedJumped = null;
   function renderDay(job, s) {
     const p = phaseAt(job, s);
     CUR.phase = p;
@@ -1907,7 +1936,7 @@ ${settingsRows()}
     const total = p ? diffDays(p.start, p.end) + 1 : 1, n = p ? diffDays(p.start, s) + 1 : 1;
     let tabs;
     if (!p) tabs = [];
-    else if (p.type === 'shoot') tabs = [['checklist', 'Checklist'], ['shotlist', 'Shotlist'], ['schedule', 'Schedule'], ['notes', 'To-do']];
+    else if (p.type === 'shoot') tabs = [['schedule', 'Schedule'], ['checklist', 'Checklist'], ['shotlist', 'Shotlist'], ['notes', 'To-do']];
     else if (T.milestone) tabs = [['notes', 'To-do']];
     else tabs = [['assets', 'Assets'], ['clients', 'Clients'], ['notes', 'To-do']];
     if (p && p.type !== 'shoot' && (onDay(job, 'gear', s).length || onDay(job, 'assets', s).length)) tabs.unshift(['checklist', 'Checklist']);
@@ -2010,7 +2039,7 @@ ${settingsRows()}
       </div>` : p && p.type === 'shoot' && tab !== 'schedule' ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' && sbOn.length ? `
         <button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : tab === 'notes' ? '<span class="muted small">To-dos and notes for this day · pin up to 3 notes to the day drawer</span>' : ''}
-      </div>` : p && tab === 'schedule' ? `<div class="tagbar spacer"><span class="muted small">Tap the timeline to add a block · hold one to move it</span></div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
+      </div>` : p && tab === 'schedule' ? `<div class="tagbar spacer sched-tools">${listRef(job, `day|${s}|schedule`).length ? `<button class="tchip add" data-act="sched-copy">${ICON.copy}Copy to another day</button><button class="tchip add" data-act="sched-clear">${ICON.trash}Clear day</button>` : `<span class="muted small">Tap the timeline to add a block · hold one to move it</span>`}</div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
         <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-tagid="${t.id}">${esc(t.name)}</button>`).join('')}
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
@@ -2019,7 +2048,7 @@ ${settingsRows()}
       </div>` : ''}
       </div>
       ${content}
-      ${tab === 'schedule' ? '' : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
+      ${tab === 'schedule' ? (listRef(job, `day|${s}|schedule`).length ? `<p class="lp-hint">Tap the timeline to add a block · hold one to move it</p>` : '') : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
 
     ACT = {
       back: () => go(`/job/${job.id}`),
@@ -2051,10 +2080,14 @@ ${settingsRows()}
       ckTagSheet(job, s, k, it);
     };
     ACT['ck-days'] = (el, e) => { e.stopPropagation(); ckDaysSheet(job, s, listRef(job, `day|${s}|checklist`).find(x => x.id === el.dataset.id)); };
+    ACT['sched-clear'] = () => confirmSheet("Clear this day's schedule?", `Every block on ${fmtDot(s)} will be removed.`, 'Clear day', () => {
+      job.days[s].schedule = []; save(); rerender(); toast('Schedule cleared');
+    });
+    ACT['sched-copy'] = () => schedCopySheet(job, s);
     ACT['sched-card'] = (el, e) => { e.stopPropagation(); schedCard(job, el.dataset.day || s, el.dataset.id); };
+    if (tab !== 'schedule') schedJumped = null;
     if (tab === 'schedule') {
       bindSchedDrag(job, s);
-      // no jumping: a pill offers a jump to the first block when it's off screen
       schedScroll = false;
       const tl = app.querySelector('.tl'), first = tl && [...tl.querySelectorAll('.tl-b')].sort((a, b) => a.offsetTop - b.offsetTop)[0];
       if (first) {
@@ -2062,6 +2095,20 @@ ${settingsRows()}
         const scTop = () => scroller() ? scroller().getBoundingClientRect().top : 0;
         const vh = () => scroller() ? scroller().clientHeight : window.innerHeight;
         const pinnedBottom = () => { const st = app.querySelector('.daysticky'); return st ? st.getBoundingClientRect().bottom - scTop() : 0; };
+        // arriving at a day's schedule: start at the first block, instantly (no animation), before it paints
+        const jk = job.id + '|' + s;
+        if (schedJumped !== jk) {
+          schedJumped = jk;
+          // runs after routing/scroll restore have finished, but before the frame is painted
+          requestAnimationFrame(() => {
+            if (!first.isConnected) return;
+            const st = app.querySelector('.daysticky');
+            const pinH = st.getBoundingClientRect().height;
+            const stickTop = parseFloat(getComputedStyle(st).top) || 0;
+            const docTop = scrollY0() + first.getBoundingClientRect().top - scTop();
+            scrollToY(Math.max(0, docTop - stickTop - pinH - 12));
+          });
+        }
         const tgt = scroller() || window;
         const upd = () => {
           if (!pill || !pill.isConnected) { tgt.removeEventListener('scroll', upd); return; }
@@ -3103,12 +3150,16 @@ ${settingsRows()}
   }
 
   /* ---------- Boot ---------- */
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
   migrateTags();
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 25;
+  const APP_V = 26;
   const CHANGES = {
+    26: ['Shoot days open on the Schedule tab first',
+      'The schedule opens straight at your first block',
+      'Clear a whole day\'s schedule, or copy it to another day'],
     25: ['Unticked to-dos carry forward to today automatically (switch it off under Settings in the ⋮ menu)',
       'Long-press a to-do to move it to the previous day, next day or any day',
       'Today now has a ring on the calendar',
