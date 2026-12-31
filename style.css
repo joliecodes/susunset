@@ -1815,3 +1815,19 @@ html, body { overscroll-behavior: none; }
 .fc-modal .sc-day { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fc-modal .sc-day .grow { flex: 1 0 100%; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .fc-modal .sc-day .btn.xs { flex: 1; }
+.list .item.sw-go { background: rgba(224,122,95,.08); border-radius: 10px; }
+.chip.kmore { border-style: dashed; color: var(--muted); }
+#nbox { display: flex; flex-direction: column; gap: 8px; }
+#nbox[style*="none"] { display: none !important; }
+.tchip.fromtodo { align-self: flex-start; }
+.tchip.fromtodo.on { border-color: var(--accent); color: var(--accent); }
+.ftd-list { display: flex; flex-direction: column; }
+/* collapsed Dock: smaller tiles and icons, more in view */
+.daysticky.dock-min .tabgrid.t4 { gap: 6px !important; }
+.daysticky.dock-min .tabgrid.t4 > .tbtn { flex: 0 0 calc((100% - 30px) / 5.4) !important; height: 38px !important; border-radius: 10px; }
+.daysticky.dock-min .tbtn.tic .tic-i svg { width: 18px; height: 18px; }
+.daysticky.dock-min .tbtn.tic .tic-b { top: 3px; right: 3px; }
+.daysticky.dock-min .tbtn.tic .tic-b svg, .daysticky.dock-min .tbtn.tic .tic-b .bang { width: 11px; height: 11px; }
+/* tap an hour label to add a block there, even under other blocks */
+.tl .sl .sl-t { position: absolute; left: -58px; top: -16px; width: 54px; height: 32px; padding: 0 6px 0 0; border: 0; background: none; text-align: right; font: inherit; font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; z-index: 2; border-radius: 8px; }
+.tl .sl .sl-t:active { background: rgba(224,122,95,.12); color: var(--accent); }

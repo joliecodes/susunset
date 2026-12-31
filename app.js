@@ -406,6 +406,7 @@
       w.querySelectorAll('[data-ed]').forEach(s => s.onclick = () => { const l = noteLines(ta.value), v = l.splice(+s.dataset.ed, 1)[0]; ta.value = l.join('\n'); paint(); const i = w.querySelector('input'); i.value = v; i.focus(); });
     };
     paint(); sync();
+    ta.addEventListener('input', paint);
     new MutationObserver(sync).observe(ta, { attributes: true, attributeFilter: ['style'] });
     const f = ta.focus.bind(ta); ta.focus = () => { const i = w.querySelector('input'); if (i) i.focus(); else f(); };
   }
@@ -587,6 +588,7 @@
   const selCls = (path, id) => LSEL.path === path ? `selmode ${LSEL.ids.has(id) ? 'picked' : ''}` : '';
   // actions shared by every screen that shows lists or asset cards
   const COMMON = {
+    'item-card': (el, e) => { if (e) e.stopPropagation(); editItem(el.dataset.path, el.dataset.id); },
     tips: el => sheet(`<h2 class="sh-title tips-title">${ICON.bulb}Tips</h2><ul class="tips-l">${(el.dataset.tips || '').split('|').map(t => `<li>${esc(t)}</li>`).join('')}</ul>`),
     'stk-new': el => stickySheet(el.dataset.path, null),
     'stk-open': el => stickyPopup(el.dataset.path, el.dataset.id),
@@ -668,6 +670,28 @@
     save();
     rerender(f.dataset.path);
   });
+
+  /* ---------- Swipe a tick-box row to tick it off ---------- */
+  {
+    let sw = null;
+    const rowOf = t => { const li = t.closest('.list .item'); return li && li.querySelector('.mark.check') && !li.closest('.selmode') && !(LSEL.path && li.dataset.selrow === LSEL.path) ? li : null; };
+    document.addEventListener('touchstart', e => { const li = rowOf(e.target); if (!li || e.touches.length > 1) { sw = null; return; } sw = { li, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false }; }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (!sw) return;
+      const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+      if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (Math.abs(dx) > 10) { sw.on = true; clearTimeout(lpTimer); } else return; }
+      sw.dx = dx;
+      sw.li.style.transition = 'none'; sw.li.style.transform = `translateX(${Math.max(-70, Math.min(70, dx))}px)`;
+      sw.li.classList.toggle('sw-go', Math.abs(dx) > 56);
+    }, { passive: true });
+    const end = () => {
+      if (!sw) return;
+      const { li, dx, on } = sw; sw = null;
+      li.style.transition = 'transform .18s ease'; li.style.transform = ''; li.classList.remove('sw-go');
+      if (on && Math.abs(dx) > 56) setTimeout(() => li.click(), 120);
+    };
+    document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+  }
 
   /* ---------- Long press ---------- */
   let lpTimer = null, lpStart = null, lpFired = false;
@@ -1283,7 +1307,7 @@ ${settingsRows()}
     const path = `day|${s}|checklist`, arr = listRef(job, path);
     const shown = sel ? arr.filter(i => (i.ctag || '').toLowerCase() === sel.toLowerCase()) : arr;
     const items = shown.map(i => `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}"><span class="mark check"><span>${ICON.check}</span></span>
-      <span class="txt">${esc(i.text)}</span>
+      <span class="txt" data-act="item-card" data-path="${esc(path)}" data-id="${i.id}">${esc(i.text)}</span>
       <span class="iacts">${ckTagPill(job, 'others', i)}${(() => { const c = colorOf(job, 'shoot'), multi = Object.entries(job.days || {}).some(([d, b]) => d !== s && (b.checklist || []).some(x => x.text === i.text)); return `<button class="calb ${multi ? 'on' : ''}" data-act="ck-days" data-id="${i.id}" ${multi ? `style="background:${tint(c)};color:${deep(c)}"` : ''} aria-label="Days">${ICON.calendar}</button>`; })()}<button class="ibtn" data-act="item-del" data-path="${esc(path)}" data-id="${i.id}" aria-label="Delete">${ICON.close}</button></span></li>`).join('');
     return `<section class="panel"><div class="panel-h"><h5>Others</h5></div>
       <ul class="list">${items || '<li class="empty-list">Call sheet, permits, batteries…</li>'}</ul>
@@ -2209,7 +2233,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
       const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
       const stp = fr && /\|shotlist$/.test(path) ? sceneTagPills(job, fr) : '';
-      return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt" ${i.sb && /\|shotlist$/.test(path) && LSEL.path !== path ? `data-act="shot-info" data-id="${i.sb}"` : ''}>${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}${stp ? `<span class="stp">${stp}</span>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
+      return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt" ${LSEL.path === path ? '' : i.sb && /\|shotlist$/.test(path) ? `data-act="shot-info" data-id="${i.sb}"` : style === 'check' && !/\|todo$/.test(path) ? `data-act="item-card" data-path="${esc(path)}" data-id="${i.id}"` : ''}>${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}${stp ? `<span class="stp">${stp}</span>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn ibtn" data-act="hide" data-k="${hideKey}" aria-label="${hide ? `Show ${doneCount} done` : 'Hide done'}" title="${hide ? `Show ${doneCount} done` : 'Hide done'}">${hide ? ICON.eye : ICON.eyeOff}</button>` : '';
     return `<section class="panel">
@@ -2322,7 +2346,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
     }).join('');
     let lines = '';
     const PADT = 14; // breathing room above 12:00AM
-    for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX + PADT}px"><span>${hourLabel(h)}</span></div>`;
+    for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX + PADT}px">${h < 24 ? `<button type="button" class="sl-t" data-act="sched-at" data-h="${h}" aria-label="Add a block at ${hourLabel(h)}">${hourLabel(h)}</button>` : `<span>${hourLabel(h)}</span>`}</div>`;
     for (let h = from; h < to; h++) lines += `<div class="sl half" style="top:${(h - from) * HOUR_PX + HOUR_PX / 2 + PADT}px"></div>`;
     return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
       <div class="tl" style="height:${(to - from) * HOUR_PX + PADT}px">${timed.length ? `<div class="jumpwrap"><button type="button" class="jumpill">${ICON.down}Jump to first item</button></div>` : ''}${lines}<div class="lane" data-act="sched-add" data-from="${from}" style="top:${PADT}px">${blocks}</div></div>`;
@@ -2389,7 +2413,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
       : k === 'shotlist' ? listRef(job, `day|${s}|shotlist`).some(i => !i.done)
       : k === 'deadline' ? !!(dl && !dl.done) : false;
     let content = '';
-    const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Nothing here yet' });
+    const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do today', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Nothing here yet' });
     if (tab === 'checklist' && !isShoot) {
       CUR.noTag = true;
       content = autoChecklist(job, s, CUR.ckTag) + (onDay(job, 'gear', s).length || onDay(job, 'assets', s).length ? '' : `<button class="btn attach-big" data-act="attach" data-kinds="gear,assets">${ICON.plus}Add gear or assets from job folder</button>`);
@@ -2457,7 +2481,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
         <button class="tchip ${!CUR.teamTag ? 'on' : ''}" data-act="teamtag" data-id="">All</button>
         ${CUR.teamTags.map(t => `<button class="tchip ${CUR.teamTag === t.id ? 'on' : ''}" data-act="teamtag" data-id="${t.id}">${esc(t.name)}</button>`).join('')}
         <button class="tchip add only" data-act="team-tag-add" aria-label="Add a tag">${ICON.plus}</button>
-      </div>` : p && p.type === 'shoot' && !['schedule', 'jnotes', 'clients', 'assets'].includes(tab) ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' ? `<button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>${sbOn.length ? `
+      </div>` : p && p.type === 'shoot' && !['schedule', 'notes', 'jnotes', 'clients', 'assets'].includes(tab) ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' ? `<button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>${sbOn.length ? `
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : ''}<button class="tchip add sbadd" data-act="send-frames">${ICON.plus}Storyboard</button>` : tab === 'notes' ? '<span class="muted small">To-dos just for this day</span>' : ''}
       </div>` : tab === 'schedule' ? `<div class="tagbar spacer sched-tools">${listRef(job, `day|${s}|schedule`).length ? `<span class="grow">${SCHED_EDIT === job.id + '|' + s ? '<span class="sched-hint">Tap a block to select it</span>' : ''}</span><div class="ltools"><button class="ibtn ${SCHED_EDIT === job.id + '|' + s ? 'on' : ''}" data-act="sched-shuffle" aria-label="Move and resize blocks" title="Move and resize blocks">${ICON.edit}</button><button class="ibtn" data-act="sched-copy" aria-label="Copy to another day" title="Copy to another day">${ICON.copy}</button><button class="ibtn" data-act="sched-clear" aria-label="Clear day" title="Clear day">${ICON.trash}</button></div>` : `<span class="muted small">Tap the timeline to add a block · hold one to move it</span>`}</div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
         <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
@@ -2488,6 +2512,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
         const h = +el.dataset.from + Math.floor((e.clientY - r.top) / HOUR_PX);
         schedSheet(`day|${s}|schedule`, null, Math.max(0, Math.min(23, h)));
       },
+      'sched-at': el => { if (SCHED_EDIT) return; schedSheet(`day|${s}|schedule`, null, +el.dataset.h); },
       board: () => go(`/job/${job.id}/board`),
       'sched-edit': (el, e) => { e.stopPropagation(); schedSheet(`day|${s}|schedule`, el.dataset.id); },
     };
@@ -3172,7 +3197,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
       const xg = xs ? `<div class="shg" style="--sc:var(--muted)">${ICON.camera}Other shots</div>${xs}` : '';
       return pills + ((groups + xg) || '<p class="muted small">No scenes here for that location.</p>');
     };
-    const shotLabel = () => `${dayScenes.length ? 'Shots from storyboard' : 'Shots'} <span class="opt">${shots.length ? `· ${shots.length} picked` : 'optional'}</span>`;
+    const shotLabel = () => `Shotlist <span class="opt">${shots.length ? `· ${shots.length} picked` : 'optional'}</span>`;
     sheet(`<h2 class="sh-title">${item ? 'Edit block' : 'Add to schedule'}</h2>
       <label class="f">Name</label><input id="tt" placeholder="e.g. Scene 3, Lunch, Call time" value="${esc(item ? item.title : '')}">
       <div class="chips kinds" id="kd"></div>
@@ -3181,23 +3206,34 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
         <div><label class="f">Start</label><input type="time" id="st" value="${st}"></div>
         <div><label class="f">End</label><input type="time" id="en" value="${en}"></div>
       </div>
+      <button type="button" class="fold" id="lf">${ICON.right}<span id="lfl"></span></button>
+      <div id="lbox" style="display:none">
       ${locField(job, item ? item.loc : '')}
       <label class="f">Link</label><input id="lk" type="url" inputmode="url" placeholder="Map or venue link (optional)" value="${esc(item ? item.link || '' : '')}">
-      ${dayScenes.length || xShots.length ? `<button type="button" class="fold ${shots.length ? 'open' : ''}" id="shf">${ICON.right}<span>${shotLabel()}</span></button>
-      <div id="shl" style="${shots.length ? '' : 'display:none'}"></div>` : ''}
+      </div>
+      ${dayScenes.length || xShots.length ? `<button type="button" class="fold" id="shf">${ICON.right}<span>${shotLabel()}</span></button>
+      <div id="shl" style="display:none"></div>` : ''}
       <button type="button" class="fold ${hasNote ? 'open' : ''}" id="nf">${ICON.right}Notes</button>
-      <textarea id="nt" rows="2" placeholder="Optional" style="${hasNote ? '' : 'display:none'}">${esc(item ? item.note || '' : '')}</textarea>
+      <div id="nbox" style="${hasNote ? '' : 'display:none'}">
+      <textarea id="nt" rows="2" placeholder="Optional">${esc(item ? item.note || '' : '')}</textarea>
+      ${listRef(job, `day|${s}|todo`).length ? `<button type="button" class="tchip add sm fromtodo" id="ftd">${ICON.plus}Add from to-do list</button><div class="ftd-list" id="ftdl" style="display:none"></div>` : ''}
+      </div>
       <button class="btn primary block" id="sv">${item ? 'Save' : 'Add block'}</button>
       ${item ? `<button class="btn danger block" id="del">${ICON.trash}Delete</button>` : ''}`, el => {
       let kind = item ? item.kind || 'shoot' : defKind;
       if (!BLK_KINDS[kind] && !kindsOf(job).some(x => x.id === kind)) kind = defKind;
       const kd = el.querySelector('#kd'), kmk = el.querySelector('#kmk');
+      let kAll = false;
       const paintKinds = () => {
-        const ids = [...Object.keys(BLK_KINDS), ...kindsOf(job).map(x => x.id)];
+        const allIds = [...Object.keys(BLK_KINDS), ...kindsOf(job).map(x => x.id)];
+        const rec = [kind, ...(job.kindRecent || []), 'shoot', 'down', 'other'].filter((k, i, a) => allIds.includes(k) && a.indexOf(k) === i).slice(0, 3);
+        const ids = kAll ? allIds : rec;
         kd.innerHTML = ids.map(k => { const v = kindInfo(job, k); return `<button type="button" class="chip kchip ${kind === k ? 'on' : ''}" data-k="${k}" style="--kc:${v.color}">${v.svg}${esc(v.name)}</button>`; }).join('')
-          + (kindsOf(job).length < BLK_SWATCH.length ? `<button type="button" class="chip kchip kadd" data-new="1">${ICON.plus}Custom</button>` : '')
+          + (kAll && kindsOf(job).length < BLK_SWATCH.length ? `<button type="button" class="chip kchip kadd" data-new="1">${ICON.plus}Custom</button>` : '')
+          + `<button type="button" class="chip kchip kmore" data-more="1">${kAll ? 'Less' : 'More'}</button>`
           + (kindInfo(job, kind).custom ? `<button type="button" class="kedit" data-ed="1">${ICON.edit}Edit</button>` : '');
         kd.querySelectorAll('[data-k]').forEach(c => c.onclick = () => { kind = c.dataset.k; kmk.style.display = 'none'; paintKinds(); });
+        kd.querySelector('[data-more]').onclick = () => { kAll = !kAll; paintKinds(); };
         const nb = kd.querySelector('[data-new]'); if (nb) nb.onclick = () => openKindMaker(null);
         const eb = kd.querySelector('[data-ed]'); if (eb) eb.onclick = () => openKindMaker(kindsOf(job).find(x => x.id === kind));
       };
@@ -3259,9 +3295,33 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
         box.style.display = o ? '' : 'none'; el.querySelector('#shf').classList.toggle('open', o);
       };
       el.querySelector('#nf').onclick = () => {
-        const nt = el.querySelector('#nt'), o = nt.style.display === 'none';
-        nt.style.display = o ? '' : 'none'; el.querySelector('#nf').classList.toggle('open', o); if (o) nt.focus();
+        const nb = el.querySelector('#nbox'), o = nb.style.display === 'none';
+        nb.style.display = o ? '' : 'none'; el.querySelector('#nf').classList.toggle('open', o); if (o) el.querySelector('#nt').focus();
       };
+      // pull lines in from the day's to-do list
+      { const fb = el.querySelector('#ftd'), fl = el.querySelector('#ftdl'), nt = el.querySelector('#nt');
+        if (fb) {
+          const lines = () => nt.value.split('\n').map(x => x.replace(/^[-•]\s*/, '').trim().toLowerCase());
+          const paintTd = () => {
+            const have = lines();
+            fl.innerHTML = listRef(job, `day|${s}|todo`).map(t => { const on = have.includes(t.text.trim().toLowerCase()); return `<button type="button" class="shk ${on ? 'on' : ''}" data-td="${t.id}"><span class="tk">${on ? ICON.check : ''}</span><span class="grow ${t.done ? 'muted' : ''}">${esc(t.text)}</span></button>`; }).join('');
+            fl.querySelectorAll('[data-td]').forEach(b => b.onclick = () => {
+              const t = listRef(job, `day|${s}|todo`).find(x => x.id === b.dataset.td); if (!t) return;
+              const key = t.text.trim().toLowerCase();
+              if (lines().includes(key)) nt.value = nt.value.split('\n').filter(x => x.replace(/^[-•]\s*/, '').trim().toLowerCase() !== key).join('\n');
+              else nt.value = (nt.value.trim() ? nt.value.replace(/\s+$/, '') + '\n' : '') + t.text.trim();
+              nt.dispatchEvent(new Event('input', { bubbles: true })); paintTd();
+            });
+          };
+          fb.onclick = () => { const o = fl.style.display === 'none'; fl.style.display = o ? '' : 'none'; fb.classList.toggle('on', o); if (o) paintTd(); };
+        }
+      }
+      // location + link fold, collapsed with a short summary
+      { const lf = el.querySelector('#lf'), lb = el.querySelector('#lbox'), lfl = el.querySelector('#lfl'), li = el.querySelector('#loc');
+        const sum = () => { lfl.innerHTML = `Location <span class="opt">${li.value.trim() ? `· ${esc(li.value.trim())}` : 'optional'}</span>`; };
+        sum(); li.addEventListener('input', sum); el.querySelectorAll('#locs [data-l]').forEach(c => c.addEventListener('click', () => setTimeout(sum)));
+        lf.onclick = () => { const o = lb.style.display === 'none'; lb.style.display = o ? '' : 'none'; lf.classList.toggle('open', o); };
+      }
       el.querySelector('#sv').onclick = () => {
         const data = {
           title: el.querySelector('#tt').value.trim(),
@@ -3272,6 +3332,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
           note: el.querySelector('#nt').value.trim(),
           shots, kind,
         };
+        job.kindRecent = [kind, ...(job.kindRecent || []).filter(k => k !== kind)].slice(0, 6);
         if (!data.title && !data.note && !shots.length) { el.querySelector('#tt').focus(); return; }
         if (data.start && data.end) {
           const m = t => { const [h, mm] = t.split(':').map(Number); return h * 60 + mm; };
@@ -3894,8 +3955,9 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 56;
+  const APP_V = 57;
   const CHANGES = {
+    57: ['Swipe a tick-box item to tick it off', 'To-do tab: filter row and "To-do today" title', 'Edit block: recent types first, Location and Shotlist fold away, add notes from your to-do list', 'Tap an hour on the schedule to add a block there, even over another one', 'Smaller tabs when the tab row is folded'],
     56: ['Scene cards now pop up over the page, so closing one keeps your place', 'Tap a storyboard pill to see its scenes in a pop-up card', 'Tap an item\'s name to open its card; tap the box only to tick it off', 'Every filter row starts on All, with a + to add a tag', 'Lightbulb tips on Notes and Stickies', 'Empty cards now say "Nothing here yet"'],
     55: ['Switching tabs now opens each tab from the top, so nothing hides under the tabs'],
     54: ['Tighter, even spacing around show less / show more'],
