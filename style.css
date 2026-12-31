@@ -1864,3 +1864,26 @@ html, body { overscroll-behavior: none; }
 .jb-dn .jp .phase-pill { height: 14px; padding: 2px 7px; }
 .jb-dn .jt { line-height: 11px; } .jb-dn .jp { margin-top: 0; } .jb-dn .jd { line-height: 18px; }
 .jobbar.jb-day { padding-left: 16px; }
+/* Dock: keep its top gap inside the pinned box so it never touches the path bar */
+.daysticky { padding-top: 10px !important; }
+.daysticky > :first-child { margin-top: 0 !important; }
+/* day title bar: tidier type */
+.jobbar.jb-day { padding-left: 22px !important; padding-top: calc(8px + var(--safe-t)) !important; padding-bottom: 8px !important; }
+.jb-dn { gap: 2px !important; }
+.jb-dn .jt { font-size: 11.5px !important; line-height: 13px !important; letter-spacing: .01em; }
+.jb-dn .jd { font-size: 16px !important; line-height: 19px !important; letter-spacing: -.01em; }
+.jb-dn .jp { height: 14px !important; gap: 6px !important; }
+.jb-dn .jp .phase-pill { height: 14px !important; font-size: 8.5px !important; padding: 0 7px !important; letter-spacing: .08em; }
+.jb-dn .jp .pdn { font-size: 10.5px !important; }
+.daysticky > .tabgrid.t4:first-child, .daysticky > .attrow:first-child { margin-top: 0 !important; }
+.jb-dn .jt { line-height: 12px !important; }
+.jb-dn .jd { line-height: 18px !important; }
+/* day title bar: date + phase on two rows; job name sits in the path bar */
+.jb-dn { gap: 4px !important; }
+.jb-dn .jd { font-size: 19px !important; line-height: 22px !important; }
+.jb-dn .jp { height: 16px !important; }
+.jb-dn .jp .phase-pill { height: 16px !important; font-size: 9.5px !important; padding: 0 8px !important; }
+.jb-dn .jp .pdn { font-size: 11px !important; }
+.pathbar { display: flex; align-items: center; }
+.pathbar .pright { margin-left: auto; padding-left: 12px; color: #9AA5AB; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.jobbar.jb-day { padding-top: calc(10px + var(--safe-t)) !important; padding-bottom: 10px !important; }

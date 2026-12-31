@@ -147,7 +147,7 @@
     const on = k => here === k ? 'on' : '';
     return `<header class="top jobbar ${day ? 'jb-day' : ''}">
         ${day ? '' : `<button class="icon-btn" data-act="go-home" aria-label="All jobs">${ICON.home}</button>`}
-        ${day ? `<div class="grow jb-name jb-dn"><div class="jt" data-act="jb-cal">${esc(job.name)}</div><div class="jd">${day.date}</div><div class="jp">${day.phase}</div></div>${day.arrows}`
+        ${day ? `<div class="grow jb-name jb-dn"><div class="jd">${day.date}</div><div class="jp">${day.phase}</div></div>${day.arrows}`
           : `<div class="grow jb-name" data-act="jb-cal"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>`}
         <button class="icon-btn hsc ${on('board')}" data-act="jb-board" aria-label="Storyboards">${ICON.board}</button>
         <button class="icon-btn hsc ${on('folder')}" data-act="jb-folder" aria-label="Job folder">${ICON.folder2}${gearMissing(job) ? `<span class="hbang">${ICON.bang}</span>` : ''}</button>
@@ -529,13 +529,13 @@
     route(); scrollToY(SCROLL_SET != null ? SCROLL_SET : 0); SCROLL_SET = null;
   });
   // path bar: where this page sits in the job (CALENDAR › STORYBOARDS › …)
-  function pathBar(job, trail) {
+  function pathBar(job, trail, right) {
     const base = `#/job/${job.id}`;
     const items = [['Calendar', base], ...trail];
     return `<nav class="pathbar">${ICON.left}${items.map(([label, h], i) => {
       const last = i === items.length - 1 && items.length > 1;
       return (i ? '<span class="psep">›</span>' : '') + (last ? `<span class="pcur">${esc(label)}</span>` : `<a href="${h}">${esc(label)}</a>`);
-    }).join('')}</nav>`;
+    }).join('')}${right ? `<span class="pright">${esc(right)}</span>` : ''}</nav>`;
   }
   // crumb back to the page you came from, within the same job
   function crumbFor(job, fallbackHash, fallbackLabel) {
@@ -2473,7 +2473,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
         phase: p ? `<button class="pill phase-pill" data-act="edit-phase" style="background:${c};color:${textOn(c)}" aria-label="Edit phase">${T.short}</button>${total > 1 ? `<span class="pdn">${n}/${total}</span>` : ''}` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`,
         arrows: `<button class="icon-btn hsc" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button><button class="icon-btn hsc" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>`,
       })}
-      ${pathBar(job, [])}
+      ${pathBar(job, [], job.name)}
       <div class="daysticky ${S.ui.dockMin && nTiles > 4 ? 'dock-min' : ''}">
       ${hasRow || !canAddTab ? `<div class="attrow">${dlAny ? `<div class="apill dl ${dlAny.done ? 'done' : ''} ${tab === 'deadline' ? 'on' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}"><button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button><span class="ap-l">${dlAny.done ? 'Submitted' : dlAny.label ? `${esc(dlAny.label)} due` : 'Deadline'}</span></div>` : ''}${sbAll.map(b => `<button class="apill sb" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}<span class="ap-l">${esc(b.name)}</span>${ICON.right}</button>`).join('')}<button class="apill add" data-act="tab-more" data-scope="row" aria-label="Add a storyboard or deadline">${ICON.plus}</button></div>` : ''}
 <div class="tabgrid t4">${tabs.filter(([k]) => k !== 'deadline').map(([k, l]) => `<button class="tbtn tic ${k === tab ? 'on' : ''} ${k === 'schedule' && schedOffer ? 'offer' : ''}" data-act="tab" data-k="${k}" aria-label="${k === 'schedule' && schedOffer ? 'Add a schedule' : l}" title="${l}"><span class="tic-i">${ICON[TAB_IC[k]] || ICON.doc}</span>${tabOpen(k) ? `<span class="tic-b">${ICON.bang}</span>` : ''}</button>`).join('')}${canAddTab ? `<button class="tbtn tic add more" data-act="tab-more" aria-label="Add a tab"><span class="tic-i">${ICON.plus}</span></button>` : ''}</div>${nTiles > 4 ? `<button class="dock-line" data-act="dock-toggle" aria-label="${S.ui.dockMin ? 'Show all tabs' : 'Show one row of tabs'}"><span>${S.ui.dockMin ? ICON.chevDown : ICON.chevUp}${S.ui.dockMin ? 'show more' : 'show less'}</span></button>` : '<div class="sect-line"></div>'}<div class="tstrip"><div class="ts-main">
@@ -3965,8 +3965,9 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 60;
+  const APP_V = 61;
   const CHANGES = {
+    61: ['Day page title bar: bigger date with the phase underneath', 'The job name now sits on the right of the Calendar bar', 'The tabs keep their gap below the Calendar bar while you scroll'],
     60: ['Day page title bar: job, date and phase on three neat rows', 'Home now lives in the ⋮ menu on day pages', 'A little more space above the day tabs'],
     59: ['Day pages: the date, phase and arrows now sit in the top bar, leaving more room for your tabs', 'Tap the phase pill to edit the phase', 'The year view button is gone from the top bar'],
     58: ['To-dos added to a block\'s notes get a hollow bullet, and ticking one ticks the to-do too', 'Slimmer tool row and filter pills'],
