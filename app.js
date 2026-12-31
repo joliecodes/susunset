@@ -2111,11 +2111,10 @@ ${settingsRows()}
       <div class="day-chip pv-head">${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">Day ${n} of ${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}</div>
       <div class="tabgrid">${tabs.map(([k, l]) => k === 'schedule' && schedOffer
         ? `<button class="tbtn add ${tab === 'schedule' ? 'on' : ''}" data-act="tab" data-k="schedule">${ICON.plus}Schedule</button>`
-        : `<button class="tbtn ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}">${l}${tabOpen(k) ? ICON.bang : ''}</button>`).join('')}<button class="tbtn add more" data-act="tab-more" aria-label="Add a tab">${ICON.plus}</button></div>
+        : `<button class="tbtn ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}"><span class="tl-lbl">${l}</span>${tabOpen(k) ? `<span class="tb-end">${ICON.bang}</span>` : ''}</button>`).join('')}${sbAll.map(b => `<button class="tbtn sbtn" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}"><span class="tl-lbl">${esc(b.name)}</span><span class="tb-end">${ICON.board}</span></button>`).join('')}<button class="tbtn add more" data-act="tab-more" aria-label="Add a tab">${ICON.plus}</button></div>
       ${dlAny ? `<div class="dl-banner day ${dlAny.done ? 'done' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}">
         <button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button>
         <span class="grow">${dlAny.done ? 'Submitted' : 'Deadline'}${dlAny.label ? ` · ${esc(dlAny.label)}` : ''}</span>${dl ? ICON.right : ''}</div>` : ''}
-      ${sbAll.map(b => { const n = b.frames.filter(f => f.day === s).length; return `<div class="dl-banner day sbb" data-act="open-board" data-id="${b.id}" style="--dc:${b.color}">${ICON.board}<span class="grow">${esc(b.name)} · ${n ? `${n} scene${n > 1 ? 's' : ''}` : 'no scenes yet'}</span>${ICON.right}</div>`; }).join('')}
       <div class="daysticky"><div class="sect-line"></div>
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
@@ -3267,8 +3266,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 27;
+  const APP_V = 28;
   const CHANGES = {
+    28: ['Storyboards on a day are now buttons like the rest, with the storyboard icon on the right',
+      'The (!) on day buttons now sits neatly on the right edge'],
     27: ['Day pages have a new button layout: Schedule and To-do sit up top, and Notes now has its own tab',
       'Tap + on a day to add Client notes, a Storyboard, Team, a Checklist, Links or a Deadline',
       'Every day can have a schedule now, not just shoot days',

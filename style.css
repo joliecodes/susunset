@@ -1358,3 +1358,11 @@ textarea.nhidden { display: none !important; }
 
 .tbtn.add.more { color: var(--muted); }
 .tbtn.add.more svg { width: 18px; height: 18px; }
+/* tab buttons: label centred, (!) and storyboard icon pinned to the right edge */
+.tbtn { position: relative; padding: 0 30px; }
+.tbtn .tl-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbtn .tb-end { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; }
+.tbtn .tb-end svg { width: 15px; height: 15px; }
+.tbtn.sbtn .tb-end { color: var(--sc); }
+.tbtn.sbtn .tb-end svg { width: 16px; height: 16px; }
+.tbtn.sbtn { padding: 0 32px 0 10px; } .tbtn.sbtn .tb-end { right: 11px; }
