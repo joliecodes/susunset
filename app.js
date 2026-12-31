@@ -554,7 +554,8 @@
       LSEL.shown = shownIds;
       const all = shownIds.length && shownIds.every(id => LSEL.ids.has(id)), n = LSEL.ids.size;
       return `<div class="ltools on"><button class="lt-txt" data-act="lsel-all" data-path="${esc(path)}">${all ? 'Deselect all' : 'Select all'}</button>
-        <button class="lt-txt danger" data-act="lsel-del" data-path="${esc(path)}" ${n ? '' : 'disabled'}>${ICON.trash}Delete${n ? ` (${n})` : ''}</button>
+        ${/^ws\|job\|(gear|assets|contacts)$/.test(path) ? `<button class="lt-txt send" data-act="lsel-day" data-path="${esc(path)}" ${n ? '' : 'disabled'}>${ICON.calendar}Day</button>` : ''}
+        <button class="lt-txt danger" data-act="lsel-del" data-path="${esc(path)}" ${n ? '' : 'disabled'}>${ICON.trash}${/^ws\|job\|/.test(path) ? '' : 'Delete'}${n ? `${/^ws\|job\|/.test(path) ? '' : ' '}(${n})` : ''}</button>
         <button class="lt-txt done" data-act="lsel-done">Done</button></div>`;
     }
     return `<div class="ltools"><button class="ibtn" data-act="lsel" data-path="${esc(path)}" aria-label="Select items">${ICON.edit}</button><button class="ibtn" data-act="lclear" data-path="${esc(path)}" data-ids="${shownIds.join(',')}" aria-label="Clear all">${ICON.trash}</button></div>`;
@@ -576,6 +577,24 @@
     lsel: el => { LSEL.path = el.dataset.path; LSEL.ids = new Set(); rerender(); },
     'lsel-done': () => { LSEL.path = null; LSEL.ids = new Set(); rerender(); },
     'lsel-all': () => { const all = LSEL.shown.every(id => LSEL.ids.has(id)); LSEL.ids = all ? new Set() : new Set(LSEL.shown); rerender(); },
+    // job folder: send the picked items to a day (gear only to shoot days)
+    'lsel-day': el => {
+      const path = el.dataset.path, kind = path.split('|')[2], ids = [...LSEL.ids], n = ids.length; if (!n) return;
+      const job = CUR.job, items = listRef(job, path).filter(i => ids.includes(i.id));
+      let pick = null;
+      sheet(`<h2 class="sh-title">Send to a day</h2><p class="sh-sub">${n} ${kind === 'contacts' ? 'contact' : kind === 'gear' ? 'gear item' : 'asset'}${n > 1 ? 's' : ''}. Pick the day ${n > 1 ? 'they\'re' : 'it\'s'} needed.</p>
+        <div class="mini" id="dm"></div><button class="btn primary block" id="go" disabled>Send</button>`, sh => {
+        const go = sh.querySelector('#go');
+        mountMini(sh.querySelector('#dm'), { job, ym: (CUR.date || today()).slice(0, 7), color: () => colorOf(job, 'shoot'), range: () => [null, null],
+          sel: d => d === pick, pick: d => { pick = d; go.disabled = false; go.textContent = `Send to ${fmtDot(d)}`; },
+          disabled: kind === 'gear' ? d => !isShootDay(job, d) : null, disabledMsg: 'Gear can only go on shoot days.' });
+        go.onclick = () => {
+          if (!pick) return;
+          items.forEach(i => { i.days = [...new Set([...(i.days || []), pick])].sort(); });
+          LSEL.path = null; LSEL.ids = new Set(); save(); closeSheet(); rerender(); toast(`${n} sent to ${fmtDot(pick)}`);
+        };
+      });
+    },
     'lsel-del': el => {
       const n = LSEL.ids.size; if (!n) return;
       const ck = el.dataset.path.startsWith('ck|');
@@ -3765,8 +3784,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 40;
+  const APP_V = 41;
   const CHANGES = {
+    41: ['Select gear, assets or contacts in the job folder and send them to a day in one go',
+      'Tapping into a text box no longer zooms in on iPhone'],
     40: ['Scene tags are back in the Shotlist with their names, in alphabetical order',
       'Tidier, even spacing in the scene preview'],
     39: ['Scene tags now show by name in the scene preview, not in the Shotlist',

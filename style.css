@@ -1537,3 +1537,6 @@ textarea.nhidden { display: none !important; }
 .sheet .card-h + .card-line { margin-top: 12px; }
 .sheet .sc-tags { margin: 12px 0 0 !important; }
 .sheet .sc-day { margin: 12px 0 4px !important; }
+.lt-txt.send { background: #F6DCD5; color: #B4472E; } .lt-txt.send:disabled { opacity: .45; }
+/* iPhone zooms into any text box under 16px when you tap it, so every field is 16px */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select { font-size: 16px !important; }
