@@ -1416,3 +1416,32 @@ textarea.nhidden { display: none !important; }
 .sched-tools .grow { flex: 1; }
 .sched-tools .ltools { margin-right: -6px; }
 .panel-h:has(.ltools.on) .ckn { display: none; } .panel-h:has(.ltools.on) .ltools { margin-left: auto; }
+.bci.bshots { font-weight: 600; }
+/* scene editor: step through scenes */
+.fnav { display: flex; align-items: center; justify-content: space-between; margin: -2px 0 2px; }
+.fnav .icon-btn { width: 38px; height: 38px; border-radius: 12px; background: var(--soft); }
+.fnav .icon-btn:disabled { opacity: .35; }
+.fnav-t { font-weight: 600; font-size: 15px; }
+.fnav-t .muted { font-weight: 400; }
+/* drawer swaps without sliding (stepping through scenes) */
+#sheet-root.still .sheet, #sheet-root.still .backdrop { animation: none !important; }
+/* view more / less */
+.chip.vm { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-weight: 600; }
+/* scene tags */
+.stchip .sdot, .stsug .sdot { width: 9px; height: 9px; border-radius: 50%; background: var(--tc); display: inline-block; margin-right: 6px; }
+.stchip.on { background: var(--tc) !important; color: #fff !important; border-color: var(--tc) !important; }
+.stchip.on .sdot { background: #fff; }
+.stmk { margin-top: 6px; padding: 4px 12px 12px; border-radius: 14px; background: rgba(255,255,255,.55); }
+.st-cols { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.frow .fmeta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.stag { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.stag i { width: 6px; height: 6px; border-radius: 50%; }
+/* scene rows: done = tick on the number, no strike-through; calendar is just a red icon */
+.frow .no.ok { background: #DCEEDD; color: #3E8A52; }
+.frow .no.ok svg { width: 14px; height: 14px; }
+.frow .ibtn.calset { background: transparent !important; }
+.sc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.sdots { display: inline-flex; gap: 4px; align-items: center; }
+.sdots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+.item .txt .stp { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.item.done .stp { opacity: .55; }

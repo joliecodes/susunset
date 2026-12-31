@@ -274,6 +274,23 @@
 
   // drawers stack: opening one from another remembers the one underneath
   let sheetStack = [], sheetCur = null;
+  // long chip rows (tags, suggestions): show the first few, with View more / View less
+  const CLAMP_N = 8;
+  function clampChips(root) {
+    root.querySelectorAll('.clampable').forEach(c => {
+      c.querySelectorAll(':scope > .vm').forEach(x => x.remove());
+      const chips = [...c.children].filter(x => !x.classList.contains('keep'));
+      const open = c.classList.contains('open');
+      chips.forEach((x, i) => { x.style.display = !open && i >= CLAMP_N ? 'none' : ''; });
+      if (chips.length <= CLAMP_N + 1) { chips.forEach(x => { x.style.display = ''; }); return; }
+      const vm = document.createElement('button');
+      vm.type = 'button'; vm.className = 'chip vm';
+      vm.textContent = open ? 'View less' : `View more (${chips.length - CLAMP_N})`;
+      vm.onclick = e => { e.stopPropagation(); c.classList.toggle('open'); clampChips(c.parentElement || c); };
+      c.appendChild(vm);
+    });
+  }
+  let SHEET_STILL = false;
   function sheet(html, mount, side) {
     if (sheetCur && sheetRoot.classList.contains('open') && !sheetCur.side) sheetStack.push(sheetCur);
     sheetCur = { html, mount, side };
@@ -281,7 +298,9 @@
     sheetRoot.classList.add('open');
     sheetRoot.querySelector('.backdrop').onclick = closeSheet;
     const el = sheetRoot.querySelector('.sheet');
+    if (SHEET_STILL) { sheetRoot.classList.add('still'); SHEET_STILL = false; } else sheetRoot.classList.remove('still');
     if (mount) mount(el);
+    clampChips(el);
     if (!side) bindDrawerSwipe(el);
     return el;
   }
@@ -784,6 +803,7 @@ ${settingsRows()}
     mic: ['Audio', sv('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>')],
     tripod: ['Grip', sv('<rect x="8" y="3" width="8" height="5" rx="1"/><path d="M12 8v13M12 11l-6 10M12 11l6 10"/>')],
     power: ['Power', ICON.charge],
+    laptop: ['Laptop', sv('<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19l-1.5-3.5H4z"/>')],
     card: ['Media', sv('<path d="M8 3h7.5L19 6.5V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M10.5 6.5v2.5M13 6.5v2.5M15.5 7.5V9"/>')],
     car: ['Transport', sv('<path d="M4.5 15l1.4-4.6A2 2 0 0 1 7.8 9h8.4a2 2 0 0 1 1.9 1.4L19.5 15"/><rect x="3" y="15" width="18" height="4" rx="1.5"/><path d="M6.5 19v2M17.5 19v2"/>')],
     aid: ['Safety', sv('<rect x="3" y="6.5" width="18" height="13.5" rx="2"/><path d="M9 6.5V4.5h6v2M12 10.5v6M9 13.5h6"/>')],
@@ -801,7 +821,7 @@ ${settingsRows()}
     deliver: ['Deliverable', ICON.exportUp],
   };
   const TAG_SUGGEST = {
-    gear: ['shirt', 'chair', 'food', 'gift', 'lipstick', 'camera', 'lens', 'bulb', 'mic', 'tripod', 'power', 'card', 'car', 'aid'],
+    gear: ['shirt', 'chair', 'food', 'gift', 'lipstick', 'camera', 'lens', 'bulb', 'mic', 'tripod', 'power', 'laptop', 'card', 'car', 'aid'],
     contacts: ['crew', 'office', 'shop', 'place'],
     assets: ['script', 'mood', 'music', 'ref', 'deliver'],
   };
@@ -811,7 +831,7 @@ ${settingsRows()}
   // a tag-making panel: suggestions (icon + word) and an optional icon for a custom name
   function tagMakerHtml(kind, tags, cur) {
     const sug = (TAG_SUGGEST[kind] || []).filter(k => !tags.some(t => t.icon === k || sameName(t.name, TAGI[k][0])));
-    return `${sug.length && !cur ? `<label class="f">Suggested</label><div class="chips tsug">${sug.map(k => `<button type="button" class="chip tsg" data-k="${k}">${TAGI[k][1]}${TAGI[k][0]}</button>`).join('')}</div>` : ''}
+    return `${sug.length && !cur ? `<label class="f">Suggested</label><div class="chips tsug clampable">${sug.map(k => `<button type="button" class="chip tsg" data-k="${k}">${TAGI[k][1]}${TAGI[k][0]}</button>`).join('')}</div>` : ''}
       <label class="f">${cur ? 'Name' : 'Or make your own'}</label>
       <div class="tmk"><button type="button" class="tmk-ic ${cur && cur.icon ? 'on' : ''}" aria-label="Pick an icon">${(cur && tagIco(cur)) || ICON.tag}</button><input class="tmk-in" maxlength="14" placeholder="Tag name" value="${esc(cur ? cur.name : '')}" enterkeyhint="done"></div>
       <div class="tmk-grid" style="display:none"><button type="button" class="tgic none ${cur && cur.icon ? '' : 'on'}" data-k="" aria-label="No icon">${ICON.close}</button>${Object.keys(TAGI).map(k => `<button type="button" class="tgic ${cur && cur.icon === k ? 'on' : ''}" data-k="${k}" aria-label="${TAGI[k][0]}">${TAGI[k][1]}</button>`).join('')}</div>
@@ -1062,11 +1082,11 @@ ${settingsRows()}
     const isOn = id => isC ? tgs.includes(id) : tg === id;
     const shootC = colorOf(job, 'shoot');
     const tagChips = () => tags.map(t => `<button type="button" class="chip ${isOn(t.id) ? 'on' : ''}" data-t="${t.id}">${tagIco(t)}${esc(t.name)}</button>`).join('')
-      + `<button type="button" class="chip add-chip" id="newtag">${ICON.plus}Tag</button>`;
+      + `<button type="button" class="chip add-chip keep" id="newtag">${ICON.plus}Tag</button>`;
     const dayChips = () => [...days].sort().map(d => `<span class="tchip static">${esc(fmtDay(d))}</span>`).join('');
     sheet(`<h2 class="sh-title">${item ? 'Edit' : 'New'} ${isC ? 'contact' : 'gear item'}</h2>
       <label class="f">${isC ? 'Name' : 'Item'}</label><input id="nm" placeholder="${isC ? 'e.g. Athira' : 'e.g. Aputure 300D, vintage teapot'}" value="${esc(item ? item.name : '')}">
-      <div class="chips" id="tagrow" style="margin-top:10px">${tagChips()}</div>
+      <div class="chips clampable" id="tagrow" style="margin-top:10px">${tagChips()}</div>
       <div id="tagnew" class="tagnew" style="display:none"></div>
       ${isC ? `<label class="f">Contact</label>
         <div class="two" style="margin-top:0"><input id="ph" type="tel" inputmode="tel" placeholder="Phone" value="${esc(item ? item.phone || '' : '')}"><input id="em" type="email" inputmode="email" placeholder="Email" value="${esc(item ? item.email || '' : '')}"></div>`
@@ -1085,7 +1105,7 @@ ${settingsRows()}
         el.querySelectorAll('#tagrow [data-t]').forEach(c => c.onclick = () => {
           const id = c.dataset.t;
           if (isC) tgs = tgs.includes(id) ? tgs.filter(x => x !== id) : [...tgs, id]; else tg = tg === id ? null : id;
-          el.querySelector('#tagrow').innerHTML = tagChips(); bindTags();
+          const tr = el.querySelector('#tagrow'), op = tr.classList.contains('open'); tr.innerHTML = tagChips(); bindTags(); clampChips(el);
         });
         el.querySelector('#newtag').onclick = () => openMaker();
       };
@@ -1100,7 +1120,7 @@ ${settingsRows()}
       };
       const openMaker = () => {
         nt.innerHTML = tagMakerHtml(kind, tags, null) + `<button type="button" class="btn block" id="tmkadd" style="margin-top:10px">${ICON.plus}Add tag</button>`;
-        nt.style.display = '';
+        nt.style.display = ''; clampChips(nt);
         const mk = bindTagMaker(nt, null, addTag);
         nt.querySelector('#tmkadd').onclick = () => addTag(mk.get());
         mk.input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTag(mk.get()); } });
@@ -1941,7 +1961,8 @@ ${settingsRows()}
         : style === 'num' ? `<span class="mark num">${num}</span>` : '<span class="mark bullet"></span>';
       const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
-      return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
+      const stp = fr && /\|shotlist$/.test(path) ? sceneTagPills(job, fr) : '';
+      return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}${stp ? `<span class="stp">${stp}</span>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn ibtn" data-act="hide" data-k="${hideKey}" aria-label="${hide ? `Show ${doneCount} done` : 'Hide done'}" title="${hide ? `Show ${doneCount} done` : 'Hide done'}">${hide ? ICON.eye : ICON.eyeOff}</button>` : '';
     return `<section class="panel">
@@ -2029,7 +2050,7 @@ ${settingsRows()}
             cast.length ? `<span class="bci grow1">${ICON.person}<span class="ell">${cast.map(c => esc(c.name)).join(', ')}</span></span>` : '',
             extras.length ? `<span class="bci">${ICON.users}${extras.length}</span>` : '',
             nItems ? `<span class="bci">${ICON.box}${nItems}</span>` : '',
-            nShots ? `<span class="bci">${ICON.camera}${nShots}</span>` : '',
+            nShots ? `<span class="bci bshots">${nShots} shot${nShots > 1 ? 's' : ''}</span>` : '',
           ].filter(Boolean).join('<span class="bsep">•</span>');
           return bits && b.start ? '<span class="bsep">•</span>' + bits : bits;
         })()}</div>` : ''}
@@ -3096,12 +3117,13 @@ ${settingsRows()}
         <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}</span>
         ${f.day ? `<span class="dpill" style="background:${tint(shootC)};color:${deep(shootC)}">${fmtDot(f.day)}</span>` : ''}
       </li>`;
-      return `<li class="frow ${done ? 'done' : ''}" data-act="frame" data-id="${f.id}">
-        <span class="no">${k + 1}</span>
-        <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}</span>
+      const tp = sceneTagDots(job, f);
+      return `<li class="frow ${done ? 'shot' : ''}" data-act="frame" data-id="${f.id}">
+        <span class="no ${done ? 'ok' : ''}">${done ? ICON.check : k + 1}</span>
+        <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span>${f.loc || tp ? `<span class="fmeta">${f.loc ? `<span class="sloc">${ICON.pin}${esc(f.loc)}</span>` : ''}${tp}</span>` : ''}</span>
         <span class="iacts sacts">
           <button class="ibtn ${f.img ? 'picon' : ''}" data-act="pic" data-id="${f.id}" aria-label="${f.img ? 'Picture' : 'Add a picture'}" ${f.img ? `style="background:${tint(b.color)};color:${deep(b.color)}"` : ''}>${ICON.image}</button>
-          <button class="ibtn ${f.day ? 'calon' : ''}" data-act="cal" data-id="${f.id}" aria-label="Shoot day" ${f.day ? `style="background:${tint(shootC)};color:${deep(shootC)}"` : ''}>${done ? ICON.check : ICON.calendar}${f.day ? `<span>${fmtDot(f.day)}</span>` : ''}</button>
+          <button class="ibtn ${f.day ? 'calset' : ''}" data-act="cal" data-id="${f.id}" aria-label="${f.day ? `Shoot day ${fmtDot(f.day)}` : 'Shoot day'}" ${f.day ? `style="color:${shootC}"` : ''}>${ICON.calendar}</button>
           <button class="ibtn" data-act="sedit" data-id="${f.id}" aria-label="Edit scene">${ICON.edit}</button>
         </span>
       </li>`;
@@ -3238,6 +3260,7 @@ ${settingsRows()}
     const tn = f.day && f.tag ? tagNameOn(job, f.day, f.tag) : '';
     sheet(`<div class="card-h"><span class="frno" style="background:${b.color}">${k}</span><h2 class="sh-title">${esc(f.title || 'Untitled scene')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit scene">${ICON.edit}</button></div>
       ${f.loc ? `<p class="card-line">${ICON.pin}${esc(f.loc)}</p>` : ''}
+      ${sceneTagDots(job, f) ? `<div class="fmeta sc-tags">${sceneTagDots(job, f)}</div>` : ''}
       <div class="sc-day">
         <span class="grow">${f.day ? `${ICON.calendar}<b>${fmtDot(f.day)}</b>${tn ? ` · ${esc(tn)}` : ''}${item && item.done ? ' · shot' : ''}` : `<span class="muted">Not on a shoot day yet</span>`}</span>
         <button class="btn xs" id="cal">${f.day ? 'Change day' : 'Add day'}</button>
@@ -3312,8 +3335,19 @@ ${settingsRows()}
     });
   }
 
+  // storyboard scene tags: name + colour, shared across the job's storyboards
+  const SCENE_SUGGEST = [['Wide', '#7FA7C9'], ['Medium', '#86B59B'], ['Close-up', '#E59A8C'], ['Detail', '#C69BC9'], ['Insert', '#D98FA8'],
+    ['Establishing', '#7DB9B6'], ['B-roll', '#B9A68F'], ['Product', '#A9B86B'], ['Talent', '#E3B566'], ['Dialogue', '#9C8FD0'], ['Drone', '#6FA3B5'], ['Slow-mo', '#C9A27E']];
+  const SCENE_COLORS = [...new Set([...BLK_SWATCH, '#E3B566', '#9C8FD0', '#6FA3B5', '#C9A27E'])];
+  const sceneTags = job => (job.sceneTags ||= []);
+  const sceneTagList = (job, f) => (f.stags || []).map(id => sceneTags(job).find(t => t.id === id)).filter(Boolean);
+  // with words: shotlist only. Elsewhere scene tags show as coloured dots
+  const sceneTagPills = (job, f) => sceneTagList(job, f)
+    .map(t => `<span class="stag" style="background:${tint(t.color)};color:${deep(t.color)}"><i style="background:${t.color}"></i>${esc(t.name)}</span>`).join('');
+  const sceneTagDots = (job, f) => { const ts = sceneTagList(job, f); return ts.length ? `<span class="sdots">${ts.map(t => `<i style="background:${t.color}" title="${esc(t.name)}"></i>`).join('')}</span>` : ''; };
   function frameSheet(job, b, f, opt = {}) {
     const isNew = !f;
+    let stags = f ? [...(f.stags || [])] : [];
     const frames = b.frames;
     let img = f ? f.img || '' : '';
     const st = { day: f ? f.day || '' : '', tag: f ? f.tag || null : null };
@@ -3323,8 +3357,13 @@ ${settingsRows()}
       ? `<button type="button" class="fimg" id="pick"><img src="${img}" alt=""></button><div class="row-btns"><button type="button" class="btn sm" id="rep">Replace image</button><button type="button" class="btn sm danger" id="rm">Remove</button></div>`
       : `<button type="button" class="fold addimg" id="pick">${ICON.plus}Image</button>`;
     const dayLabel = () => st.day ? `Shoot day · ${fmtDot(st.day)}${st.tag ? ` · ${tagNameOn(job, st.day, st.tag)}` : ''}` : 'Shoot day';
-    sheet(`<label class="f" style="margin-top:4px">Scene</label><input id="tt" placeholder="e.g. Wide of the table, family toasts" value="${esc(f ? f.title || '' : '')}">
+    const idx = f ? frames.indexOf(f) : frames.length;
+    const nav = `<div class="fnav"><button type="button" class="icon-btn" id="fprev" ${idx > 0 ? '' : 'disabled'} aria-label="Previous scene">${ICON.left}</button>
+      <span class="fnav-t">Scene ${idx + 1}<span class="muted"> of ${frames.length + (isNew ? 1 : 0)}</span></span>
+      <button type="button" class="icon-btn" id="fnext" aria-label="${idx < frames.length - 1 ? 'Next scene' : 'Save and add a new scene'}">${idx < frames.length - 1 ? ICON.right : ICON.plus}</button></div>`;
+    sheet(`${nav}<label class="f" style="margin-top:4px">Scene</label><input id="tt" placeholder="e.g. Wide of the table, family toasts" value="${esc(f ? f.title || '' : '')}">
       ${locField(job, f ? f.loc : '')}
+      <label class="f">Tags</label><div class="chips clampable" id="stg"></div><div class="stmk" id="stmk" style="display:none"></div>
       <div id="pic">${picHtml()}</div>
       <input type="file" id="file" accept="image/*" hidden>
       <button type="button" class="fold ${hasNote ? 'open' : ''}" id="nf">${ICON.right}Notes</button>
@@ -3351,10 +3390,47 @@ ${settingsRows()}
       };
       fold('#nf', '#nt', true); fold('#df', '#fp');
       bindLoc(el);
+      // scene tags: tap to toggle; + Tag offers suggestions or a custom name and colour
+      const stg = el.querySelector('#stg'), stmk = el.querySelector('#stmk');
+      const paintST = () => {
+        stg.innerHTML = sceneTags(job).map(t => `<button type="button" class="chip stchip ${stags.includes(t.id) ? 'on' : ''}" data-st="${t.id}" style="--tc:${t.color}"><i class="sdot"></i>${esc(t.name)}</button>`).join('')
+          + `<button type="button" class="chip add-chip keep" id="stnew">${ICON.plus}Tag</button>`;
+        stg.querySelectorAll('[data-st]').forEach(c => c.onclick = () => { const id = c.dataset.st; stags = stags.includes(id) ? stags.filter(x => x !== id) : [...stags, id]; paintST(); });
+        stg.querySelector('#stnew').onclick = openST;
+        clampChips(el);
+      };
+      const addST = (name, color) => {
+        if (!name) return;
+        let t = sceneTags(job).find(x => sameName(x.name, name));
+        if (!t) { t = { id: uid(), name, color }; sceneTags(job).push(t); }
+        if (!stags.includes(t.id)) stags.push(t.id);
+        save(); stmk.style.display = 'none'; paintST();
+      };
+      const openST = () => {
+        const sug = SCENE_SUGGEST.filter(([n]) => !sceneTags(job).some(t => sameName(t.name, n)));
+        let col = SCENE_COLORS.find(c => !sceneTags(job).some(t => t.color === c)) || SCENE_COLORS[0];
+        stmk.innerHTML = `${sug.length ? `<label class="f">Suggested</label><div class="chips clampable">${sug.map(([n, c]) => `<button type="button" class="chip stsug" data-n="${esc(n)}" data-c="${c}" style="--tc:${c}"><i class="sdot"></i>${esc(n)}</button>`).join('')}</div>` : ''}
+          <label class="f">${sug.length ? 'Or make your own' : 'New tag'}</label>
+          <div class="kmk-row"><button type="button" class="kmk-sw" aria-label="Colour"></button><input class="kmk-in" maxlength="14" placeholder="Tag name"><button type="button" class="kmk-ok" aria-label="Add tag">${ICON.check}</button></div>
+          <div class="kmk-pop kmk-cols st-cols" style="display:none">${SCENE_COLORS.map(c => `<button type="button" class="kmk-c" data-c="${c}" style="--c:${c}" aria-label="Colour"></button>`).join('')}</div>`;
+        stmk.style.display = '';
+        const sw = stmk.querySelector('.kmk-sw'), pop = stmk.querySelector('.st-cols'), inp = stmk.querySelector('.kmk-in');
+        const paintC = () => { sw.style.background = col; pop.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === col)); };
+        sw.onclick = () => { pop.style.display = pop.style.display === 'none' ? '' : 'none'; };
+        pop.querySelectorAll('[data-c]').forEach(x => x.onclick = () => { col = x.dataset.c; pop.style.display = 'none'; paintC(); });
+        stmk.querySelectorAll('.stsug').forEach(x => x.onclick = () => addST(x.dataset.n, x.dataset.c));
+        stmk.querySelector('.kmk-ok').onclick = () => addST(inp.value.trim(), col);
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addST(inp.value.trim(), col); } });
+        paintC(); clampChips(stmk);
+      };
+      paintST();
       framePicker(el.querySelector('#fp'), job, st, () => { el.querySelector('#df span').textContent = dayLabel(); });
-      el.querySelector('#sv').onclick = () => {
+      // save what's typed; returns the scene (or null if it's a blank new one)
+      const commit = () => {
+        const title = el.querySelector('#tt').value.trim();
+        if (isNew && !title && !img && !el.querySelector('#nt').value.trim()) return null;
         const fr = f || { id: uid(), day: null, itemId: null };
-        fr.title = el.querySelector('#tt').value.trim();
+        fr.title = title; fr.stags = stags;
         fr.note = el.querySelector('#nt').value.trim();
         fr.img = img;
         fr.loc = el.querySelector('#loc').value.trim();
@@ -3362,8 +3438,22 @@ ${settingsRows()}
         ensureShootDay(job, st.day);
         if (isNew) frames.push(fr);
         assignFrame(job, fr, st.day, st.tag);
-        save(); closeSheet(); rerender();
+        save(); return fr;
       };
+      el.querySelector('#sv').onclick = () => { commit(); closeSheet(); rerender(); };
+      // step through scenes: saves this one, then opens the previous / next (or a fresh one after the last)
+      const step = d => {
+        const fr = commit();
+        const at = fr ? frames.indexOf(fr) : frames.length;
+        const to = frames[at + d];
+        if (!to && d < 0) return;
+        sheetCur = null; SHEET_STILL = true;
+        frameSheet(job, b, to || null);
+      };
+      // the board behind refreshes when the drawer closes
+      sheetRoot.querySelector('.backdrop').onclick = () => { closeSheet(); rerender(); };
+      el.querySelector('#fprev').onclick = () => step(-1);
+      el.querySelector('#fnext').onclick = () => step(1);
       if (!isNew) el.querySelector('#del').onclick = () => confirmSheet('Delete this scene?', 'It will also come off its shoot day shotlist.', 'Delete scene', () => {
         assignFrame(job, f, null); frames.splice(frames.indexOf(f), 1); save(); rerender();
       });
@@ -3376,8 +3466,15 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 29;
+  const APP_V = 30;
   const CHANGES = {
+    30: ['Storyboard scenes can have colour-coded tags like Wide, Close-up and Detail, or your own',
+      'Scene tags show by name in the Shotlist and as colour dots on the storyboard',
+      'Step through scenes with the arrows at the top of the scene editor',
+      'A shot scene now gets a tick on its number',
+      'Schedule blocks show how many shots they have',
+      'Long tag lists fold away with View more',
+      'New laptop icon for gear tags'],
     29: ['Lists have a pencil to select items (select all, delete) and a bin to clear them',
       'Make your own schedule block types with an icon, a colour and a name: tap + Custom',
       'Copy and clear a day\'s schedule with the two icons above it',
