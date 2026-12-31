@@ -1553,3 +1553,53 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .stk-nav .icon-btn:disabled { opacity: .3; }
 .modal-root .stk-shadow { margin-top: 46px; }
 .modal-root { z-index: 70; }
+/* block drawer: sticky button always there; quiet when none are added */
+.stk-ib.off { background: transparent; color: var(--muted); }
+.card-h .bki.lg { margin-right: 2px; }
+/* sticky pop-up: shorter, with the counter and + tucked under the bottom-right corner */
+.stk-modal { height: min(50vh, 430px) !important; }
+.stk-nav { position: static; top: auto; right: auto; padding: 2px; gap: 2px; font-size: 12.5px; box-shadow: 0 3px 10px rgba(36,50,58,.18); }
+.stk-nav span { min-width: 30px; }
+.stk-nav .icon-btn { width: 26px; height: 26px; }
+.stk-nav .icon-btn svg { width: 15px; height: 15px; }
+.modal-root .stk-shadow { margin-top: 0; }
+.stk-foot { position: absolute; right: 0; top: calc(100% + 10px); display: flex; align-items: center; gap: 8px; }
+.stk-addb { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #fff; color: var(--ink); display: grid; place-items: center; box-shadow: 0 3px 10px rgba(36,50,58,.18); padding: 0; }
+.stk-addb svg { width: 17px; height: 17px; }
+/* sticky picker */
+.stk-pick { width: min(84vw, 340px); padding: 16px 14px 12px; border-radius: 0 18px 18px 18px; background: #FFF6CC; position: relative;
+  -webkit-mask-image: linear-gradient(135deg, transparent 16px, #000 16.5px); mask-image: linear-gradient(135deg, transparent 16px, #000 16.5px); }
+.stk-pick::before { content: ''; position: absolute; left: 0; top: 0; width: 23px; height: 23px; border-radius: 0 0 7px 0; background: linear-gradient(135deg, transparent 0 50%, #D9C77A 50% 100%); }
+.spk-h { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #8A6D12; margin: 0 0 10px 18px; }
+.spk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 46vh; overflow-y: auto; }
+.spk { display: flex; align-items: center; gap: 5px; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--sc); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(36,50,58,.12); opacity: .7; }
+.spk span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spk svg { flex: none; width: 14px; height: 14px; }
+.spk.on { opacity: 1; box-shadow: inset 0 0 0 2px var(--ink); }
+.spk-f { display: flex; justify-content: flex-end; margin-top: 10px; }
+.spk-done { border: 0; height: 28px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+/* ---- alignment: every icon in a drawer header sits in the same 32px box, centred ---- */
+.card-h { align-items: center; }
+.card-h .bki.lg { margin: 0 !important; width: 32px; height: 32px; display: grid; place-items: center; flex: none; }
+.card-h .bki.lg svg { width: 22px; height: 22px; display: block; }
+.card-h .pv-edit, .card-h .stk-ib { width: 32px !important; height: 32px !important; margin: 0 !important; display: grid; place-items: center; flex: none; border-radius: 10px; }
+.card-h .pv-edit svg, .card-h .stk-ib svg { width: 17px; height: 17px; display: block; }
+.card-h #stkslot { display: flex; align-items: center; margin-left: -2px; }
+/* sticky counter and + share one height and centre line */
+.stk-foot { align-items: center; }
+.stk-nav { height: 32px; padding: 0 3px; }
+.stk-nav .icon-btn { display: grid; place-items: center; }
+.stk-nav span { line-height: 1; }
+.stk-addb svg, .stk-nav svg { display: block; }
+/* ---- brand coral instead of black for buttons and highlight rings ---- */
+.spk-done, .lt-txt.done, .totop, .sched-tools .ibtn.on { background: var(--accent) !important; color: #fff !important; }
+.spk.on, .stkchip.on { box-shadow: inset 0 0 0 2px var(--accent) !important; }
+.spk.on svg { color: var(--accent); }
+.kmk-c.on, .stk-c.on { box-shadow: 0 0 0 2px var(--accent) !important; }
+.stk-ib i { background: var(--accent); }
+.tl.editing .tl-b.picked { outline-color: var(--accent); }
+.stchip.on { box-shadow: 0 0 0 2px var(--accent); }
+/* big round + / Add phase, Jump to first item, and toasts in brand coral too */
+.fab, .jumpill { background: var(--accent) !important; color: #fff !important; box-shadow: 0 8px 24px rgba(224,122,95,.32) !important; }
+#toast { background: var(--accent) !important; color: #fff !important; }
+#toast button, #toast a { color: #fff !important; text-decoration: underline; }
