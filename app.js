@@ -2115,7 +2115,7 @@ ${settingsRows()}
         : style === 'num' ? `<span class="mark num">${num}</span>` : '<span class="mark bullet"></span>';
       const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
-      const stp = fr && /\|shotlist$/.test(path) ? sceneTagPills(job, fr) : '';
+      const stp = '';
       return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}${stp ? `<span class="stp">${stp}</span>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn ibtn" data-act="hide" data-k="${hideKey}" aria-label="${hide ? `Show ${doneCount} done` : 'Hide done'}" title="${hide ? `Show ${doneCount} done` : 'Hide done'}">${hide ? ICON.eye : ICON.eyeOff}</button>` : '';
@@ -2135,7 +2135,7 @@ ${settingsRows()}
     if (path.endsWith('|shotlist')) {
       tagBtn = it.sb ? `<button class="ibtn" data-act="shot-info" data-id="${it.sb}" aria-label="Scene card">${ICON.info}</button>` : '';
     } else if (canTag(path) && !CUR.noTag) {
-      const tobs = tagIds(it).map(id => curTags().find(x => x.id === id)).filter(Boolean);
+      const tobs = tagIds(it).map(id => curTags().find(x => x.id === id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
       const tg = tobs.length;
       tagBtn = tg ? `<button class="itag ib ${tobs.every(tagIco) ? 'icon-only' : ''}" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}">${tobs.every(tagIco) ? '' : ICON.tag}${tobs.map(tagFace).join('<span class="tsep">·</span>')}</button>`
         : `<button class="ibtn" data-act="item-tag" data-path="${esc(path)}" data-id="${it.id}" aria-label="Tag">${ICON.tag}</button>`;
@@ -3517,7 +3517,7 @@ ${settingsRows()}
     const tn = f.day && f.tag ? tagNameOn(job, f.day, f.tag) : '';
     sheet(`<div class="card-h"><span class="frno" style="background:${b.color}">${k}</span><h2 class="sh-title">${esc(f.title || 'Untitled scene')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit scene">${ICON.edit}</button></div>
       ${f.loc ? `<p class="card-line">${ICON.pin}${esc(f.loc)}</p>` : ''}
-      ${sceneTagDots(job, f) ? `<div class="fmeta sc-tags">${sceneTagDots(job, f)}</div>` : ''}
+      ${sceneTagPills(job, f) ? `<div class="fmeta sc-tags">${sceneTagPills(job, f)}</div>` : ''}
       <div class="sc-day">
         <span class="grow">${f.day ? `${ICON.calendar}<b>${fmtDot(f.day)}</b>${tn ? ` · ${esc(tn)}` : ''}${item && item.done ? ' · shot' : ''}` : `<span class="muted">Not on a shoot day yet</span>`}</span>
         <button class="btn xs" id="cal">${f.day ? 'Change day' : 'Add day'}</button>
@@ -3598,8 +3598,9 @@ ${settingsRows()}
     ['Establishing', '#7DB9B6'], ['B-roll', '#B9A68F'], ['Product', '#A9B86B'], ['Talent', '#E3B566'], ['Dialogue', '#9C8FD0'], ['Drone', '#6FA3B5'], ['Slow-mo', '#C9A27E']];
   const SCENE_COLORS = [...new Set([...BLK_SWATCH, '#E3B566', '#9C8FD0', '#6FA3B5', '#C9A27E'])];
   const sceneTags = job => (job.sceneTags ||= []);
-  const sceneTagList = (job, f) => (f.stags || []).map(id => sceneTags(job).find(t => t.id === id)).filter(Boolean);
-  // with words: shotlist only. Elsewhere scene tags show as coloured dots
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  const sceneTagList = (job, f) => (f.stags || []).map(id => sceneTags(job).find(t => t.id === id)).filter(Boolean).sort(byName);
+  // with words: in the scene preview. On the storyboard list they're coloured dots
   const sceneTagPills = (job, f) => sceneTagList(job, f)
     .map(t => `<span class="stag" style="background:${tint(t.color)};color:${deep(t.color)}"><i style="background:${t.color}"></i>${esc(t.name)}</span>`).join('');
   const sceneTagDots = (job, f) => { const ts = sceneTagList(job, f); return ts.length ? `<span class="sdots">${ts.map(t => `<i style="background:${t.color}" title="${esc(t.name)}"></i>`).join('')}</span>` : ''; };
@@ -3651,7 +3652,7 @@ ${settingsRows()}
       // scene tags: tap to toggle; + Tag offers suggestions or a custom name and colour
       const stg = el.querySelector('#stg'), stmk = el.querySelector('#stmk');
       const paintST = () => {
-        stg.innerHTML = sceneTags(job).map(t => `<button type="button" class="chip stchip ${stags.includes(t.id) ? 'on' : ''}" data-st="${t.id}" style="--tc:${t.color}"><i class="sdot"></i>${esc(t.name)}</button>`).join('')
+        stg.innerHTML = [...sceneTags(job)].sort(byName).map(t => `<button type="button" class="chip stchip ${stags.includes(t.id) ? 'on' : ''}" data-st="${t.id}" style="--tc:${t.color}"><i class="sdot"></i>${esc(t.name)}</button>`).join('')
           + `<button type="button" class="chip add-chip keep" id="stnew">${ICON.plus}Tag</button>`;
         stg.querySelectorAll('[data-st]').forEach(c => {
           let tm = null, held = false;
@@ -3764,8 +3765,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 38;
+  const APP_V = 39;
   const CHANGES = {
+    39: ['Scene tags now show by name in the scene preview, not in the Shotlist',
+      'Tags on items are always in alphabetical order'],
     38: ['Stickies are now one text box. Type a dash and a space to start bullet points; press Enter twice to stop'],
     37: ['Stickies on the Notes tab: coloured, titled notes in text or bullet points. Tap one to open it',
       'Schedule: tap the pencil, then select a block to move it or drag its edges to resize in 15-minute steps'],
