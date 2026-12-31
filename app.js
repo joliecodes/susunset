@@ -146,8 +146,8 @@
   function jobBar(job, here, backAct = 'back', day) {
     const on = k => here === k ? 'on' : '';
     return `<header class="top jobbar ${day ? 'jb-day' : ''}">
-        <button class="icon-btn" data-act="go-home" aria-label="All jobs">${ICON.home}</button>
-        ${day ? `<div class="grow jb-name jb-dayname"><div class="sub" data-act="jb-cal">${esc(job.name)}</div><div class="jb-drow">${day.split('<span class="jb-arrows">')[0]}</div></div>${day.includes('<span class="jb-arrows">') ? '<span class="jb-arrows">' + day.split('<span class="jb-arrows">')[1] : ''}`
+        ${day ? '' : `<button class="icon-btn" data-act="go-home" aria-label="All jobs">${ICON.home}</button>`}
+        ${day ? `<div class="grow jb-name jb-dn"><div class="jt" data-act="jb-cal">${esc(job.name)}</div><div class="jd">${day.date}</div><div class="jp">${day.phase}</div></div>${day.arrows}`
           : `<div class="grow jb-name" data-act="jb-cal"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>`}
         <button class="icon-btn hsc ${on('board')}" data-act="jb-board" aria-label="Storyboards">${ICON.board}</button>
         <button class="icon-btn hsc ${on('folder')}" data-act="jb-folder" aria-label="Job folder">${ICON.folder2}${gearMissing(job) ? `<span class="hbang">${ICON.bang}</span>` : ''}</button>
@@ -1487,6 +1487,7 @@ ${settingsRows()}
     const n = boardsOf(job).length;
     sheet(`<div class="side-h"><div class="grow"><b>${esc(job.name)}</b>${job.client ? `<small>${esc(job.client)}</small>` : ''}</div>
         <button class="icon-btn" id="x" aria-label="Close">${ICON.close}</button></div>
+      <button class="menu-item" id="hm">${ICON.home}<span class="grow">Home</span><small class="muted">All jobs</small></button>
       <button class="menu-item" id="yv">${ICON.yearcal}<span class="grow">Year view</span></button>
       <button class="menu-item" id="sb">${ICON.board}<span class="grow">Storyboards</span>${n ? `<span class="count">${n}</span>` : ''}</button>
       <button class="menu-item" id="as">${ICON.folder2}<span class="grow">Job folder</span>${gearMissing(job) ? ICON.bang : ''}</button>
@@ -1494,6 +1495,7 @@ ${settingsRows()}
       <button class="menu-item" id="ex">${ICON.exportUp}<span class="grow">Export job</span></button>
       ${settingsRows()}
       <button class="menu-item danger side-del" id="dj">${ICON.trash}<span class="grow">Delete job</span></button>`, el => {
+      el.querySelector('#hm').onclick = () => { closeSheet(); go('/'); };
       el.querySelector('#dj').onclick = () => confirmSheet('Delete this job?', `"${job.name}" and everything in it (phases, notes, assets, storyboard) will be gone for good. Export it first if you might want it back.`, 'Delete job', () => {
         S.jobs = S.jobs.filter(j => j !== job); save(); go('/'); route(); toast('Job deleted');
       });
@@ -2466,7 +2468,11 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
     }
 
     app.innerHTML = `
-      ${jobBar(job, 'day', 'back', `<h3>${fmtDot(s)}</h3>${p ? `<button class="pill phase-pill" data-act="edit-phase" style="background:${c};color:${textOn(c)}" aria-label="Edit phase">${T.abbr || T.short}${total > 1 ? `<span class="pdn">${n}/${total}</span>` : ''}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}<span class="jb-arrows"><button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button><button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button></span>`)}
+      ${jobBar(job, 'day', 'back', {
+        date: fmtDot(s),
+        phase: p ? `<button class="pill phase-pill" data-act="edit-phase" style="background:${c};color:${textOn(c)}" aria-label="Edit phase">${T.short}</button>${total > 1 ? `<span class="pdn">${n}/${total}</span>` : ''}` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`,
+        arrows: `<button class="icon-btn hsc" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button><button class="icon-btn hsc" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>`,
+      })}
       ${pathBar(job, [])}
       <div class="daysticky ${S.ui.dockMin && nTiles > 4 ? 'dock-min' : ''}">
       ${hasRow || !canAddTab ? `<div class="attrow">${dlAny ? `<div class="apill dl ${dlAny.done ? 'done' : ''} ${tab === 'deadline' ? 'on' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}"><button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button><span class="ap-l">${dlAny.done ? 'Submitted' : dlAny.label ? `${esc(dlAny.label)} due` : 'Deadline'}</span></div>` : ''}${sbAll.map(b => `<button class="apill sb" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}<span class="ap-l">${esc(b.name)}</span>${ICON.right}</button>`).join('')}<button class="apill add" data-act="tab-more" data-scope="row" aria-label="Add a storyboard or deadline">${ICON.plus}</button></div>` : ''}
@@ -3959,8 +3965,9 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 59;
+  const APP_V = 60;
   const CHANGES = {
+    60: ['Day page title bar: job, date and phase on three neat rows', 'Home now lives in the ⋮ menu on day pages', 'A little more space above the day tabs'],
     59: ['Day pages: the date, phase and arrows now sit in the top bar, leaving more room for your tabs', 'Tap the phase pill to edit the phase', 'The year view button is gone from the top bar'],
     58: ['To-dos added to a block\'s notes get a hollow bullet, and ticking one ticks the to-do too', 'Slimmer tool row and filter pills'],
     57: ['Swipe a tick-box item to tick it off', 'To-do tab: filter row and "To-do today" title', 'Edit block: recent types first, Location and Shotlist fold away, add notes from your to-do list', 'Tap an hour on the schedule to add a block there, even over another one', 'Smaller tabs when the tab row is folded'],
