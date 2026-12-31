@@ -1445,3 +1445,8 @@ textarea.nhidden { display: none !important; }
 .sdots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
 .item .txt .stp { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .item.done .stp { opacity: .55; }
+/* scene editor: nav bar pinned to the top of the drawer, with a "Not saved" button */
+.fnav { position: sticky; top: -8px; z-index: 4; background: var(--bg); margin: -2px -18px 2px; padding: 8px 18px 10px; }
+.fnav-t { display: inline-flex; align-items: center; gap: 8px; }
+.unsaved { border: 0; height: 26px; padding: 0 9px 0 6px; border-radius: 999px; background: #FBE7C6; color: #9A6413; font: inherit; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.unsaved svg { width: 14px; height: 14px; }

@@ -3359,7 +3359,7 @@ ${settingsRows()}
     const dayLabel = () => st.day ? `Shoot day · ${fmtDot(st.day)}${st.tag ? ` · ${tagNameOn(job, st.day, st.tag)}` : ''}` : 'Shoot day';
     const idx = f ? frames.indexOf(f) : frames.length;
     const nav = `<div class="fnav"><button type="button" class="icon-btn" id="fprev" ${idx > 0 ? '' : 'disabled'} aria-label="Previous scene">${ICON.left}</button>
-      <span class="fnav-t">Scene ${idx + 1}<span class="muted"> of ${frames.length + (isNew ? 1 : 0)}</span></span>
+      <span class="fnav-t">Scene ${idx + 1}<span class="muted"> of ${frames.length + (isNew ? 1 : 0)}</span><button type="button" class="unsaved" id="unsv" style="display:none" aria-label="Not saved. Tap to save">${ICON.bang}Not saved</button></span>
       <button type="button" class="icon-btn" id="fnext" aria-label="${idx < frames.length - 1 ? 'Next scene' : 'Save and add a new scene'}">${idx < frames.length - 1 ? ICON.right : ICON.plus}</button></div>`;
     sheet(`${nav}<label class="f" style="margin-top:4px">Scene</label><input id="tt" placeholder="e.g. Wide of the table, family toasts" value="${esc(f ? f.title || '' : '')}">
       ${locField(job, f ? f.loc : '')}
@@ -3460,18 +3460,26 @@ ${settingsRows()}
       // save what's typed; returns the scene (or null if it's a blank new one)
       const commit = () => {
         const title = el.querySelector('#tt').value.trim();
-        if (isNew && !title && !img && !el.querySelector('#nt').value.trim()) return null;
+        if (!f && !title && !img && !el.querySelector('#nt').value.trim()) return null;
         const fr = f || { id: uid(), day: null, itemId: null };
+        f = fr;
         fr.title = title; fr.stags = stags;
         fr.note = el.querySelector('#nt').value.trim();
         fr.img = img;
         fr.loc = el.querySelector('#loc').value.trim();
         useLoc(job, fr.loc);
         ensureShootDay(job, st.day);
-        if (isNew) frames.push(fr);
+        if (!frames.includes(fr)) frames.push(fr);
         assignFrame(job, fr, st.day, st.tag);
-        save(); return fr;
+        save(); snap0 = snap(); checkDirty(); return fr;
       };
+      // "! Not saved" next to Scene x of x whenever something differs from what's saved; tap it to save
+      const snap = () => JSON.stringify([el.querySelector('#tt').value.trim(), el.querySelector('#loc').value.trim(), el.querySelector('#nt').value.trim(), img.length, img.slice(-40), [...stags].sort(), st.day || '', st.tag || '']);
+      let snap0 = snap();
+      const unsv = el.querySelector('#unsv');
+      const checkDirty = () => { unsv.style.display = snap() !== snap0 ? '' : 'none'; };
+      ['input', 'change', 'click'].forEach(ev => el.addEventListener(ev, () => setTimeout(checkDirty, 0)));
+      unsv.onclick = e => { e.stopPropagation(); if (commit()) toast('Saved'); };
       el.querySelector('#sv').onclick = () => { commit(); closeSheet(); rerender(); };
       // step through scenes: saves this one, then opens the previous / next (or a fresh one after the last)
       const step = d => {
@@ -3498,8 +3506,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 31;
+  const APP_V = 32;
   const CHANGES = {
+    32: ['The scene editor shows "Not saved" when you change something. Tap it to save',
+      'Scene x of x and its arrows stay pinned at the top while you scroll'],
     31: ['Long-press a scene tag to rename it, change its colour or delete it'],
     30: ['Storyboard scenes can have colour-coded tags like Wide, Close-up and Detail, or your own',
       'Scene tags show by name in the Shotlist and as colour dots on the storyboard',
