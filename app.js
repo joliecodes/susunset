@@ -2020,6 +2020,7 @@ ${settingsRows()}
   }
 
   const HOUR_PX = 56;
+  const extraShots = (job, d) => listRef(job, `day|${d}|shotlist`).filter(i => !i.sb);
   function schedBlock(path, color) {
     const arr = listRef(CUR.job, path);
     const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -2056,7 +2057,8 @@ ${settingsRows()}
           const ppl = (b.items || []).filter(k => k.startsWith('contacts:')).map(k => listRef(CUR.job, 'ws|job|contacts').find(c => `contacts:${c.id}` === k)).filter(Boolean);
           const cast = ppl.filter(c => isCast(c) || !isExtra(c)), extras = ppl.filter(c => isExtra(c) && !isCast(c));
           const nItems = (b.items || []).filter(k => !k.startsWith('contacts:')).length;
-          const nShots = (b.shots || []).filter(fid => allFrames(CUR.job).some(f => f.id === fid)).length;
+          const xIds = extraShots(CUR.job, path.split('|')[1]).map(i => i.id);
+          const nShots = (b.shots || []).filter(fid => allFrames(CUR.job).some(f => f.id === fid) || xIds.includes(fid)).length;
           const bits = [
             b.loc ? `<span class="bci grow1">${ICON.pin}<span class="ell">${esc(b.loc)}</span></span>` : '',
             cast.length ? `<span class="bci grow1">${ICON.person}<span class="ell">${cast.map(c => esc(c.name)).join(', ')}</span></span>` : '',
@@ -2590,8 +2592,10 @@ ${settingsRows()}
       ${b.loc ? `<p class="card-line">${ICON.pin}${esc(b.loc)}</p>` : ''}
       ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
       ${(() => {
-        const fr = (b.shots || []).map(fid => { const bd = boardsOf(job).find(x => x.frames.some(f => f.id === fid)); return bd ? [bd, bd.frames.find(f => f.id === fid)] : null; }).filter(Boolean);
-        return fr.length ? `<label class="f">Shots${fr.length > 1 ? ' <span class="opt">· hold to reorder</span>' : ''}</label><div class="pcol dragsort" id="bshots">${fr.map(([bd, f]) => { const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}" data-sid="${f.id}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
+        const xs = extraShots(job, s);
+        const fr = (b.shots || []).map(fid => { const bd = boardsOf(job).find(x => x.frames.some(f => f.id === fid)); if (bd) return [bd, bd.frames.find(f => f.id === fid)]; const x = xs.find(i => i.id === fid); return x ? [null, x] : null; }).filter(Boolean);
+        return fr.length ? `<label class="f">Shots${fr.length > 1 ? ' <span class="opt">· hold to reorder</span>' : ''}</label><div class="pcol dragsort" id="bshots">${fr.map(([bd, f]) => { if (!bd) return `<div class="pk shrow ${f.done ? 'done' : ''}" data-sid="${f.id}"><button class="shtick ${f.done ? 'on' : ''}" data-xtick="${f.id}" aria-label="Mark as shot">${f.done ? ICON.check : ''}</button><span class="grow shname"><span class="nm1"><i class="dot" style="background:var(--line)"></i>${esc(f.text)}</span></span></div>`;
+          const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}" data-sid="${f.id}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
       })()}
       ${b.note ? noteCheckHtml(b) : ''}
       <div id="vw"><button type="button" class="fold" id="hrf">${ICON.right}<span>Have ready <span class="opt">${b.items.length ? `· ${b.items.length}` : ''}</span></span></button><div id="hrb" style="display:none"><div id="att">${view()}</div>
@@ -2618,6 +2622,11 @@ ${settingsRows()}
       el.querySelectorAll('[data-tick]').forEach(x => x.onclick = () => {
         const f = allFrames(job).find(y => y.id === x.dataset.tick), li = f && linkedItem(job, f);
         if (!li) { toast('This scene isn’t on this day’s shotlist.'); return; }
+        li.done = !li.done; save();
+        x.classList.toggle('on', li.done); x.innerHTML = li.done ? ICON.check : ''; x.parentNode.classList.toggle('done', li.done);
+      });
+      el.querySelectorAll('[data-xtick]').forEach(x => x.onclick = () => {
+        const li = extraShots(job, s).find(i => i.id === x.dataset.xtick); if (!li) return;
         li.done = !li.done; save();
         x.classList.toggle('on', li.done); x.innerHTML = li.done ? ICON.check : ''; x.parentNode.classList.toggle('done', li.done);
       });
@@ -2825,6 +2834,7 @@ ${settingsRows()}
     let shots = item ? [...(item.shots || [])] : [];
     const bOn = boardsOn(job, s);
     const dayScenes = bOn.flatMap(b => b.frames.filter(f => f.day === s));
+    const xShots = extraShots(job, s);
     const dayLocs = [...new Set(dayScenes.map(f => f.loc).filter(Boolean))];
     const elsewhere = fid => arr.find(x => x !== item && (x.shots || []).includes(fid));
     const defKind = isShootDay(CUR.job, s) ? 'shoot' : 'other';
@@ -2843,9 +2853,14 @@ ${settingsRows()}
             ${other ? `<span class="muted small">${esc(other.start || other.title || 'other')} block</span>` : f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ''}</button>`;
         }).join('');
       }).join('');
-      return pills + (groups || '<p class="muted small">No scenes here for that location.</p>');
+      const xs = filt ? '' : xShots.map(i => {
+        const on = shots.includes(i.id), other = !on && elsewhere(i.id);
+        return `<button type="button" class="shk ${on ? 'on' : ''} ${other ? 'taken' : ''}" data-f="${i.id}"><span class="tk">${on ? ICON.check : ''}</span><span class="grow">${esc(i.text)}</span>${other ? `<span class="muted small">${esc(other.start || other.title || 'other')} block</span>` : ''}</button>`;
+      }).join('');
+      const xg = xs ? `<div class="shg" style="--sc:var(--muted)">${ICON.camera}Other shots</div>${xs}` : '';
+      return pills + ((groups + xg) || '<p class="muted small">No scenes here for that location.</p>');
     };
-    const shotLabel = () => `Shots from storyboard <span class="opt">${shots.length ? `· ${shots.length} picked` : 'optional'}</span>`;
+    const shotLabel = () => `${dayScenes.length ? 'Shots from storyboard' : 'Shots'} <span class="opt">${shots.length ? `· ${shots.length} picked` : 'optional'}</span>`;
     sheet(`<h2 class="sh-title">${item ? 'Edit block' : 'Add to schedule'}</h2>
       <label class="f">Name</label><input id="tt" placeholder="e.g. Scene 3, Lunch, Call time" value="${esc(item ? item.title : '')}">
       <div class="chips kinds" id="kd"></div>
@@ -2856,7 +2871,7 @@ ${settingsRows()}
       </div>
       ${locField(job, item ? item.loc : '')}
       <label class="f">Link</label><input id="lk" type="url" inputmode="url" placeholder="Map or venue link (optional)" value="${esc(item ? item.link || '' : '')}">
-      ${dayScenes.length ? `<button type="button" class="fold ${shots.length ? 'open' : ''}" id="shf">${ICON.right}<span>${shotLabel()}</span></button>
+      ${dayScenes.length || xShots.length ? `<button type="button" class="fold ${shots.length ? 'open' : ''}" id="shf">${ICON.right}<span>${shotLabel()}</span></button>
       <div id="shl" style="${shots.length ? '' : 'display:none'}"></div>` : ''}
       <button type="button" class="fold ${hasNote ? 'open' : ''}" id="nf">${ICON.right}Notes</button>
       <textarea id="nt" rows="2" placeholder="Optional" style="${hasNote ? '' : 'display:none'}">${esc(item ? item.note || '' : '')}</textarea>
@@ -3559,8 +3574,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 34;
+  const APP_V = 35;
   const CHANGES = {
+    35: ['Shots you add straight to a Shotlist can now go in schedule blocks too, under Other shots'],
     34: ['Schedule blocks no longer show notes on the timeline. Tap a block to see them'],
     33: ['Hold and drag to reorder shots in a schedule block',
       'Tap a note in a scene or schedule block preview to cross it out'],
