@@ -1603,3 +1603,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .fab, .jumpill { background: var(--accent) !important; color: #fff !important; box-shadow: 0 8px 24px rgba(224,122,95,.32) !important; }
 #toast { background: var(--accent) !important; color: #fff !important; }
 #toast button, #toast a { color: #fff !important; text-decoration: underline; }
+/* block drawer header (option A): icon, title, then edit + sticky pinned to the right */
+.bk-h { gap: 10px; }
+.bk-h .sh-title { flex: 1 1 auto !important; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-h .pv-edit, .bk-h .stk-ib { width: 34px !important; height: 34px !important; border-radius: 10px !important; }
+.bk-h .pv-edit { background: #fff; color: var(--muted); box-shadow: 0 0 0 1px var(--line); }
+.bk-h .stk-ib.off { background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.bk-h #stkslot { margin-left: -2px; }

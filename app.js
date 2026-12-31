@@ -2786,7 +2786,7 @@ ${settingsRows()}
     const stkBtn = () => b.stickies.length
       ? `<button class="stk-ib" id="stkb" aria-label="Open ${b.stickies.length} sticky note${b.stickies.length > 1 ? 's' : ''}">${ICON.sticky}${b.stickies.length > 1 ? `<i>${b.stickies.length}</i>` : ''}</button>`
       : `<button class="stk-ib off" id="stkb" aria-label="Add stickies to this block">${ICON.sticky}</button>`;
-    sheet(`<div class="card-h"><span class="bki lg" style="color:${blkColor(job, b)}">${kindInfo(job, b.kind || 'shoot').svg}</span><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button><span id="stkslot">${stkBtn()}</span></div>
+    sheet(`<div class="card-h bk-h"><span class="bki lg" style="color:${blkColor(job, b)}">${kindInfo(job, b.kind || 'shoot').svg}</span><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button><span id="stkslot">${stkBtn()}</span></div>
       ${b.start ? `<p class="card-line">${ICON.clock}${tRange(b)}${b.end && b.end < b.start && b.end !== '00:00' ? ' (next day)' : ''}</p>` : ''}
       ${b.loc ? `<p class="card-line">${ICON.pin}${esc(b.loc)}</p>` : ''}
       ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
@@ -3827,8 +3827,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 43;
+  const APP_V = 44;
   const CHANGES = {
+    44: ['In a schedule block, the edit and sticky buttons now sit neatly at the right of the title'],
     43: ['A schedule block\'s sticky button is always there: tap it to pick stickies, or to open them once added',
       'Stickies are shorter, with the 1/2 counter and a + under the corner',
       'Buttons and highlights are now brand coral, and icons line up neatly'],
