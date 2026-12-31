@@ -3855,8 +3855,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 53;
+  const APP_V = 54;
   const CHANGES = {
+    54: ['Tighter, even spacing around show less / show more'],
     53: ['Tap "show less" on the line under the tabs to fold them into one row you can swipe, and "show more" to open them again', 'The + next to the deadline and storyboard pills only adds those', 'New icons for To-do, Checklist and Notes'],
     52: ['New chevron at the right of the tool row folds the tabs into one row you can swipe sideways', 'The tool row under the tabs is the same height on every tab'],
     51: ['Schedule blocks now slide under the pinned top of the day page', 'The pinned top is shorter, with no fade at its edge'],

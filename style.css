@@ -1757,3 +1757,7 @@ html, body { overscroll-behavior: none; }
 .daysticky .sect-line { margin: 7px 16px 0 !important; }
 .tstrip { margin: 0 16px !important; }
 .tstrip .ltools { margin-right: -6px; }
+/* even spacing: tabs → show less → Tool Strip */
+.tstrip { height: 32px !important; margin-top: 2px !important; }
+.dock-line { height: 20px; margin-top: 2px; }
+.tstrip { margin-top: -4px !important; }
