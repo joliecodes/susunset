@@ -34,6 +34,8 @@
     link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
     folder: sv('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
     play: sv('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>'),
+    blist: sv('<circle cx="5" cy="7" r=".9"/><circle cx="5" cy="12" r=".9"/><circle cx="5" cy="17" r=".9"/><path d="M9 7h11M9 12h11M9 17h11"/>'),
+    para: sv('<path d="M4 7h16M4 12h16M4 17h10"/>'),
     doc: sv('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'),
     image: sv('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
     video: sv('<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/>'),
@@ -500,7 +502,7 @@
   }
   let PREV = '', LASTH = location.hash;
   window.addEventListener('hashchange', () => {
-    LSEL.path = null; LSEL.ids = new Set();
+    LSEL.path = null; LSEL.ids = new Set(); SCHED_EDIT = null; closeModal();
     PREV = LASTH; LASTH = location.hash; schedScroll = true;
     const m = location.hash.match(/^#\/job\/([^/]+)$/);
     if (m) { const j = getJob(m[1]); if (j) calJump[j.id] = viewMonth[j.id] || defaultMonth(j); }
@@ -569,6 +571,8 @@
   const selCls = (path, id) => LSEL.path === path ? `selmode ${LSEL.ids.has(id) ? 'picked' : ''}` : '';
   // actions shared by every screen that shows lists or asset cards
   const COMMON = {
+    'stk-new': el => stickySheet(el.dataset.path, null),
+    'stk-open': el => stickyPopup(el.dataset.path, el.dataset.id),
     lsel: el => { LSEL.path = el.dataset.path; LSEL.ids = new Set(); rerender(); },
     'lsel-done': () => { LSEL.path = null; LSEL.ids = new Set(); rerender(); },
     'lsel-all': () => { const all = LSEL.shown.every(id => LSEL.ids.has(id)); LSEL.ids = all ? new Set() : new Set(LSEL.shown); rerender(); },
@@ -1514,7 +1518,14 @@ ${settingsRows()}
   const toTopCheck = () => {
     const btn = document.getElementById('totop'), grid = app.querySelector('.tabgrid');
     if (!btn) return;
-    const show = app.dataset.page === 'day' && grid && grid.getBoundingClientRect().bottom < (scroller() ? scroller().getBoundingClientRect().top : 0) + 60;
+    const ed = app.dataset.page === 'day' && !!SCHED_EDIT;
+    const show = ed || (app.dataset.page === 'day' && grid && grid.getBoundingClientRect().bottom < (scroller() ? scroller().getBoundingClientRect().top : 0) + 60);
+    if (btn.dataset.mode !== (ed ? 'done' : 'tabs')) {
+      btn.dataset.mode = ed ? 'done' : 'tabs';
+      btn.innerHTML = ed ? `${ICON.check}Done` : `${ICON.up}Tabs`;
+      btn.classList.toggle('done', ed);
+      btn.setAttribute('aria-label', ed ? 'Done moving blocks' : 'Back to the tabs');
+    }
     btn.classList.toggle('on', !!show);
   };
   const bindToTop = () => {
@@ -1523,7 +1534,10 @@ ${settingsRows()}
       btn = document.createElement('button');
       btn.id = 'totop'; btn.className = 'totop'; btn.type = 'button'; btn.setAttribute('aria-label', 'Back to the tabs');
       btn.innerHTML = `${ICON.up}Tabs`;
-      btn.onclick = () => { const sc = scroller() || window; sc.scrollTo({ top: 0, behavior: 'smooth' }); };
+      btn.onclick = () => {
+        if (btn.dataset.mode === 'done') { SCHED_EDIT = null; SCHED_SEL = null; rerender(); return; }
+        const sc = scroller() || window; sc.scrollTo({ top: 0, behavior: 'smooth' });
+      };
       app.after(btn);
       (scroller() || window).addEventListener('scroll', toTopCheck, { passive: true });
     }
@@ -1995,6 +2009,77 @@ ${settingsRows()}
   /* =========================================================
      DAY VIEW
      ========================================================= */
+  /* ---------- Stickies: titled note cards on the Notes tab ---------- */
+  const STK_COLORS = [['#FFF1B5', 'Yellow'], ['#FDDCC8', 'Peach'], ['#F9D5DE', 'Pink'], ['#E6DBF5', 'Lilac'], ['#D6E6F5', 'Blue'], ['#D5EEDD', 'Mint'], ['#EFE6D6', 'Sand'], ['#FFFFFF', 'White']];
+  const stkColor = st => st.color || STK_COLORS[0][0];
+  const stickyBody = st => st.fmt === 'bullet'
+    ? `<ul class="stk-ul">${noteLines(st.body || '').map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+    : `<div class="stk-p">${esc(st.body || '').replace(/\n/g, '<br>')}</div>`;
+  function stickyBlock(path) {
+    const arr = listRef(CUR.job, path);
+    return `<div class="stk-wrap">
+      <div class="stk-h"><h5>Stickies</h5><button class="stk-plus" data-act="stk-new" data-path="${esc(path)}" aria-label="Add a sticky">${ICON.plus}</button></div>
+      ${arr.length ? `<div class="stk-grid">${arr.map(st => `<button class="stk-card" data-act="stk-open" data-path="${esc(path)}" data-id="${st.id}" style="--sc:${stkColor(st)}"><span class="stk-t">${esc(st.title || 'Untitled')}</span><span class="stk-b">${stickyBody(st)}</span></button>`).join('')}</div>`
+        : `<p class="muted small stk-empty">Tap + to add a sticky: a titled note for briefs, plans or anything longer.</p>`}</div>`;
+  }
+  // centred pop-up (not a drawer) to read a sticky
+  function stickyPopup(path, id) {
+    const st = listRef(CUR.job, path).find(x => x.id === id); if (!st) return;
+    closeModal();
+    const m = document.createElement('div'); m.className = 'modal-root'; m.id = 'modal-root';
+    m.innerHTML = `<div class="modal-bg"></div><div class="stk-shadow"><div class="modal stk-modal" role="dialog" aria-label="${esc(st.title || 'Sticky')}" style="--sc:${stkColor(st)}">
+      <div class="modal-h"><h2>${esc(st.title || 'Untitled')}</h2><button class="icon-btn" id="me" aria-label="Edit sticky">${ICON.edit}</button><button class="icon-btn" id="mx" aria-label="Close">${ICON.close}</button></div>
+      <div class="modal-b">${stickyBody(st)}</div></div></div>`;
+    sheetRoot.after(m);
+    m.querySelector('.modal-bg').onclick = closeModal; m.querySelector('#mx').onclick = closeModal;
+    m.querySelector('#me').onclick = () => { closeModal(); stickySheet(path, id); };
+  }
+  function closeModal() { const m = document.getElementById('modal-root'); if (m) m.remove(); }
+  function stickySheet(path, id) {
+    const arr = listRef(CUR.job, path), st = id ? arr.find(x => x.id === id) : null;
+    let fmt = st ? st.fmt || 'text' : 'text', col = st ? stkColor(st) : STK_COLORS[0][0];
+    sheet(`<h2 class="sh-title">${st ? 'Edit sticky' : 'New sticky'}</h2>
+      <label class="f">Title</label><div class="stk-trow"><input id="stt" maxlength="60" placeholder="e.g. Talent briefing, Lens plan" value="${esc(st ? st.title || '' : '')}"><button type="button" class="stk-sw" id="stsw" aria-label="Sticky colour" style="background:${col}"></button></div>
+      <div class="stk-cols" id="stcols" style="display:none">${STK_COLORS.map(([c, n]) => `<button type="button" class="stk-c ${c === col ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
+      <div class="seg ${fmt === 'bullet' ? 'right' : ''}" id="seg"><span class="seg-pill"></span>
+        <button type="button" class="seg-b ${fmt === 'text' ? 'on' : ''}" data-fmt="text">${ICON.para}Text</button>
+        <button type="button" class="seg-b ${fmt === 'bullet' ? 'on' : ''}" data-fmt="bullet">${ICON.blist}Bullet points</button></div>
+      <div id="stx" style="${fmt === 'text' ? '' : 'display:none'}"><textarea id="stbody" rows="7" placeholder="Write anything…">${esc(st && fmt === 'text' ? st.body || '' : '')}</textarea></div>
+      <div id="stl" style="${fmt === 'bullet' ? '' : 'display:none'}"><textarea id="nt" rows="3" placeholder="Add a point">${esc(st && fmt === 'bullet' ? st.body || '' : '')}</textarea></div>
+      <button class="btn primary block" id="sv">${st ? 'Save' : 'Add sticky'}</button>
+      ${st ? `<button class="btn danger block" id="del">${ICON.trash}Delete sticky</button>` : ''}`, el => {
+      const seg = el.querySelector('#seg'), tx = el.querySelector('#stbody');
+      const nt = () => el.querySelector('#nt');
+      // switching format carries the content across: lines <-> bullet points
+      const setFmt = f => {
+        if (f === fmt) return;
+        if (f === 'bullet') {
+          const old = nt(), fresh = document.createElement('textarea');
+          fresh.id = 'nt'; fresh.rows = 3; fresh.placeholder = 'Add a point'; fresh.value = noteLines(tx.value).join('\n');
+          el.querySelector('#stl').innerHTML = ''; el.querySelector('#stl').appendChild(fresh);
+        } else tx.value = noteLines(nt().value).join('\n');
+        fmt = f;
+        seg.classList.toggle('right', f === 'bullet');
+        seg.querySelectorAll('.seg-b').forEach(b => b.classList.toggle('on', b.dataset.fmt === f));
+        el.querySelector('#stx').style.display = f === 'text' ? '' : 'none';
+        el.querySelector('#stl').style.display = f === 'bullet' ? '' : 'none';
+      };
+      seg.querySelectorAll('.seg-b').forEach(b => b.onclick = () => setFmt(b.dataset.fmt));
+      const sw = el.querySelector('#stsw'), cols = el.querySelector('#stcols');
+      sw.onclick = () => { cols.style.display = cols.style.display === 'none' ? '' : 'none'; };
+      cols.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { col = b.dataset.c; sw.style.background = col; cols.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b)); cols.style.display = 'none'; });
+      el.querySelector('#sv').onclick = () => {
+        const title = el.querySelector('#stt').value.trim();
+        const body = fmt === 'text' ? tx.value.trim() : nt().value.trim();
+        if (!title && !body) { toast('Give the sticky a title or some text.'); return; }
+        const o = st || { id: uid() };
+        Object.assign(o, { title, fmt, body, color: col });
+        if (!st) arr.unshift(o);
+        save(); closeSheet(); rerender();
+      };
+      if (st) el.querySelector('#del').onclick = () => confirmSheet('Delete this sticky?', "This can't be undone.", 'Delete', () => { arr.splice(arr.indexOf(st), 1); save(); rerender(); });
+    });
+  }
   function listBlock(path, opts = {}) {
     const job = CUR.job;
     let arr = listRef(job, path);
@@ -2126,6 +2211,7 @@ ${settingsRows()}
   let schedScroll = true;
   let SCROLL_SET = null;
   let schedJumped = null;
+  let SCHED_EDIT = null, SCHED_SEL = null; // `${jobId}|${day}` while the schedule's shuffle mode is on
   function renderDay(job, s) {
     const p = phaseAt(job, s);
     CUR.phase = p;
@@ -2198,7 +2284,8 @@ ${settingsRows()}
       const notesPath = !p ? `day|${s}|miscNotes` : p.type === 'shoot' ? `day|${s}|notes` : `ws|${p.id}|notes`;
       const shared = p && p.type !== 'shoot' && !T.milestone && total > 1
         ? `<p class="hint">Notes are shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}</p>` : '';
-      content = shared + listBlock(notesPath, { title: p && T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note' });
+      const stPath = notesPath.replace(/\|(notes|miscNotes)$/, '|stickies');
+      content = shared + listBlock(notesPath, { title: p && T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note' }) + stickyBlock(stPath);
     } else if (tab === 'clients' || tab === 'assets') {
       const shared = p && !isShoot && !T.milestone && total > 1 ? `<p class="hint">Shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}</p>` : '';
       if (tab === 'assets') content = shared + assetsBlock(xbase + 'assets');
@@ -2253,7 +2340,7 @@ ${settingsRows()}
       </div>` : p && p.type === 'shoot' && tab !== 'schedule' ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' && sbOn.length ? `
         <button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : tab === 'notes' ? '<span class="muted small">To-dos just for this day</span>' : tab === 'jnotes' ? '<span class="muted small">Pin up to 3 notes to the day drawer</span>' : ''}
-      </div>` : tab === 'schedule' ? `<div class="tagbar spacer sched-tools">${listRef(job, `day|${s}|schedule`).length ? `<span class="grow"></span><div class="ltools"><button class="ibtn" data-act="sched-copy" aria-label="Copy to another day" title="Copy to another day">${ICON.copy}</button><button class="ibtn" data-act="sched-clear" aria-label="Clear day" title="Clear day">${ICON.trash}</button></div>` : `<span class="muted small">Tap the timeline to add a block · hold one to move it</span>`}</div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
+      </div>` : tab === 'schedule' ? `<div class="tagbar spacer sched-tools">${listRef(job, `day|${s}|schedule`).length ? `<span class="grow">${SCHED_EDIT === job.id + '|' + s ? '<span class="sched-hint">Tap a block to select it</span>' : ''}</span><div class="ltools"><button class="ibtn ${SCHED_EDIT === job.id + '|' + s ? 'on' : ''}" data-act="sched-shuffle" aria-label="Move and resize blocks" title="Move and resize blocks">${ICON.edit}</button><button class="ibtn" data-act="sched-copy" aria-label="Copy to another day" title="Copy to another day">${ICON.copy}</button><button class="ibtn" data-act="sched-clear" aria-label="Clear day" title="Clear day">${ICON.trash}</button></div>` : `<span class="muted small">Tap the timeline to add a block · hold one to move it</span>`}</div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
         <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-tagid="${t.id}">${esc(t.name)}</button>`).join('')}
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
@@ -2276,6 +2363,7 @@ ${settingsRows()}
       hide: el => { S.ui.hide[el.dataset.k] = !S.ui.hide[el.dataset.k]; save(); rerender(); },
       'asset-add': el => assetSheet(el.dataset.path, null),
       'sched-add': (el, e) => {
+        if (SCHED_EDIT) return;
         const r = el.getBoundingClientRect();
         const h = +el.dataset.from + Math.floor((e.clientY - r.top) / HOUR_PX);
         schedSheet(`day|${s}|schedule`, null, Math.max(0, Math.min(23, h)));
@@ -2321,7 +2409,8 @@ ${settingsRows()}
       job.days[s].schedule = []; save(); rerender(); toast('Schedule cleared');
     });
     ACT['sched-copy'] = () => schedCopySheet(job, s);
-    ACT['sched-card'] = (el, e) => { e.stopPropagation(); schedCard(job, el.dataset.day || s, el.dataset.id); };
+    ACT['sched-shuffle'] = () => { SCHED_EDIT = SCHED_EDIT === job.id + '|' + s ? null : job.id + '|' + s; SCHED_SEL = null; rerender(); };
+    ACT['sched-card'] = (el, e) => { e.stopPropagation(); if (SCHED_EDIT) return; schedCard(job, el.dataset.day || s, el.dataset.id); };
     if (tab !== 'schedule') schedJumped = null;
     if (tab === 'schedule') {
       bindSchedDrag(job, s);
@@ -2681,12 +2770,42 @@ ${settingsRows()}
     if (!lane) return;
     const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
     const fmt = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
-    let blk = null, timer = null, y0 = 0, top0 = 0, dragging = false, delta = 0;
+    let blk = null, timer = null, y0 = 0, top0 = 0, h0 = 0, dragging = false, delta = 0, mode = 'move';
+    const editing = SCHED_EDIT === job.id + '|' + s;
+    // shuffle mode: tap a block to select it; only the selected block gets the move / resize guides
+    const hint = app.querySelector('.sched-hint');
+    const selectBlk = id => {
+      SCHED_SEL = id;
+      lane.querySelectorAll('.tl-b').forEach(b => {
+        const on = b.dataset.id === id && !b.classList.contains('carry');
+        b.classList.toggle('picked', on);
+        b.querySelectorAll('.rh').forEach(x => x.remove());
+        if (on) b.insertAdjacentHTML('beforeend', '<i class="rh rh-t" data-rh="top"></i><i class="rh rh-b" data-rh="bot"></i>');
+      });
+      if (hint) hint.textContent = id ? 'Drag edges to resize, block to move' : 'Tap a block to select it';
+    };
+    if (editing) {
+      app.querySelector('.tl').classList.add('editing');
+      selectBlk(lane.querySelector(`.tl-b[data-id="${SCHED_SEL}"]`) ? SCHED_SEL : null);
+    }
     lane.addEventListener('pointerdown', e => {
       const b = e.target.closest('.tl-b');
       if (!b || b.classList.contains('carry') || e.target.closest('a')) return;
-      blk = b; y0 = e.clientY; top0 = parseFloat(b.style.top); dragging = false; delta = 0;
+      blk = b; y0 = e.clientY; top0 = parseFloat(b.style.top); h0 = parseFloat(b.style.height); dragging = false; delta = 0;
       clearTimeout(timer);
+      if (editing) {
+        const it = listRef(job, `day|${s}|schedule`).find(x => x.id === b.dataset.id);
+        if (!it || !it.start) { blk = null; return; }
+        if (SCHED_SEL !== b.dataset.id) { selectBlk(b.dataset.id); blk = null; e.preventDefault(); return; }
+        const rh = e.target.closest('[data-rh]');
+        mode = rh ? rh.dataset.rh : 'move';
+        if (mode !== 'move' && !it.end) mode = 'move';
+        dragging = true; blk.classList.add('dragging');
+        try { blk.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault();
+        return;
+      }
+      mode = 'move';
       timer = setTimeout(() => {
         dragging = true; blk.classList.add('dragging');
         try { blk.setPointerCapture(e.pointerId); } catch (err) {}
@@ -2697,10 +2816,19 @@ ${settingsRows()}
       if (!blk) return;
       if (!dragging) { if (Math.abs(e.clientY - y0) > 10) { clearTimeout(timer); blk = null; } return; }
       delta = Math.round((e.clientY - y0) / HOUR_PX * 60 / 15) * 15;
-      blk.style.top = `${top0 + delta / 60 * HOUR_PX}px`;
       const it = listRef(job, `day|${s}|schedule`).find(x => x.id === blk.dataset.id);
+      const dur0 = it && it.end ? ((toMin(it.end) - toMin(it.start)) + 1440) % 1440 || 1440 : 0;
+      if (mode === 'top') delta = Math.max(-toMin(it.start), Math.min(delta, dur0 - 30));       // keep at least 30 min
+      if (mode === 'bot') delta = Math.max(30 - dur0, Math.min(delta, 1440 - toMin(it.start) - dur0));
+      const px = delta / 60 * HOUR_PX;
+      if (mode === 'move') blk.style.top = `${top0 + px}px`;
+      if (mode === 'top') { blk.style.top = `${top0 + px}px`; blk.style.height = `${h0 - px}px`; }
+      if (mode === 'bot') blk.style.height = `${h0 + px}px`;
       const bm = blk.querySelector('.bm .btm') || blk.querySelector('.bm');
-      if (it && bm && it.start) bm.textContent = tRange({ start: fmt(Math.max(0, toMin(it.start) + delta)), end: it.end ? fmt(Math.max(0, toMin(it.end) + delta)) : '' });
+      if (it && bm && it.start) {
+        const sm = toMin(it.start) + (mode === 'bot' ? 0 : delta), em = it.end ? toMin(it.start) + dur0 + (mode === 'top' ? 0 : delta) : null;
+        bm.textContent = tRange({ start: fmt(Math.max(0, sm)), end: em == null ? '' : fmt(((em % 1440) + 1440) % 1440) });
+      }
     });
     lane.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
     const end = () => {
@@ -2712,7 +2840,12 @@ ${settingsRows()}
       const stop = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', stop, true); };
       document.addEventListener('click', stop, true); setTimeout(() => document.removeEventListener('click', stop, true), 200);
       const it = listRef(job, `day|${s}|schedule`).find(x => x.id === b.dataset.id);
-      if (it && it.start && delta) {
+      if (it && it.start && delta && mode !== 'move') {
+        let dur = ((toMin(it.end) - toMin(it.start)) + 1440) % 1440 || 1440;
+        if (mode === 'top') { it.start = fmt(toMin(it.start) + delta); }
+        else { it.end = fmt((toMin(it.start) + dur + delta) % 1440); }
+        save();
+      } else if (it && it.start && delta) {
         const st = Math.min(Math.max(0, toMin(it.start) + delta), 23 * 60 + 45);
         let dur = it.end ? toMin(it.end) - toMin(it.start) : 0;
         if (dur < 0) dur += 1440;
@@ -3614,8 +3747,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 36;
+  const APP_V = 37;
   const CHANGES = {
+    37: ['Stickies on the Notes tab: coloured, titled notes in text or bullet points. Tap one to open it',
+      'Schedule: tap the pencil, then select a block to move it or drag its edges to resize in 15-minute steps'],
     36: ['Every drawer with a Save button shows "Not saved" when you change something. Tap it to save',
       'A Tabs button takes you back up to the day\'s tabs once you scroll down',
       'Hold anywhere on a shot to drag it into a new order in a schedule block'],
