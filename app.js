@@ -2012,9 +2012,45 @@ ${settingsRows()}
   /* ---------- Stickies: titled note cards on the Notes tab ---------- */
   const STK_COLORS = [['#FFF1B5', 'Yellow'], ['#FDDCC8', 'Peach'], ['#F9D5DE', 'Pink'], ['#E6DBF5', 'Lilac'], ['#D6E6F5', 'Blue'], ['#D5EEDD', 'Mint'], ['#EFE6D6', 'Sand'], ['#FFFFFF', 'White']];
   const stkColor = st => st.color || STK_COLORS[0][0];
-  const stickyBody = st => st.fmt === 'bullet'
-    ? `<ul class="stk-ul">${noteLines(st.body || '').map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
-    : `<div class="stk-p">${esc(st.body || '').replace(/\n/g, '<br>')}</div>`;
+  // one text field: lines starting with a dash become bullet points, everything else stays as written
+  const stickyText = st => st.fmt === 'bullet' ? noteLines(st.body || '').map(x => `• ${x}`).join('\n') : (st.body || '');
+  // live bullets while typing: "- " at the start of a line turns into a bullet, Enter carries it on, Enter on an empty bullet ends the list
+  function liveBullets(ta) {
+    const lineAt = (v, pos) => { const a = v.lastIndexOf('\n', pos - 1) + 1; let b = v.indexOf('\n', pos); if (b < 0) b = v.length; return [a, b]; };
+    ta.addEventListener('input', () => {
+      const v = ta.value, pos = ta.selectionStart, [a] = lineAt(v, pos);
+      if (/^[-*] $/.test(v.slice(a, a + 2)) && pos >= a + 2 && /^[-*] /.test(v.slice(a))) {
+        ta.value = v.slice(0, a) + '• ' + v.slice(a + 2);
+        ta.selectionStart = ta.selectionEnd = pos;
+      }
+    });
+    ta.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      const v = ta.value, pos = ta.selectionStart, [a, b] = lineAt(v, pos), line = v.slice(a, b);
+      if (!/^• /.test(line)) return;
+      e.preventDefault();
+      if (!line.slice(2).trim()) {             // empty bullet: stop the list, leave a plain line
+        ta.value = v.slice(0, a) + v.slice(b);
+        ta.selectionStart = ta.selectionEnd = a;
+      } else {
+        ta.value = v.slice(0, pos) + '\n• ' + v.slice(pos);
+        ta.selectionStart = ta.selectionEnd = pos + 3;
+      }
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+  const stickyBody = st => {
+    const out = []; let ul = [];
+    const flush = () => { if (ul.length) { out.push(`<ul class="stk-ul">${ul.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`); ul = []; } };
+    stickyText(st).split('\n').forEach(line => {
+      const m = line.match(/^\s*[-–—•]\s?(.*)$/);
+      if (m) { if (m[1].trim()) ul.push(m[1].trim()); return; }
+      flush();
+      out.push(line.trim() ? `<p class="stk-p">${esc(line)}</p>` : '<p class="stk-gap"></p>');
+    });
+    flush();
+    return out.join('');
+  };
   function stickyBlock(path) {
     const arr = listRef(CUR.job, path);
     return `<div class="stk-wrap">
@@ -2037,43 +2073,24 @@ ${settingsRows()}
   function closeModal() { const m = document.getElementById('modal-root'); if (m) m.remove(); }
   function stickySheet(path, id) {
     const arr = listRef(CUR.job, path), st = id ? arr.find(x => x.id === id) : null;
-    let fmt = st ? st.fmt || 'text' : 'text', col = st ? stkColor(st) : STK_COLORS[0][0];
+    let col = st ? stkColor(st) : STK_COLORS[0][0];
     sheet(`<h2 class="sh-title">${st ? 'Edit sticky' : 'New sticky'}</h2>
       <label class="f">Title</label><div class="stk-trow"><input id="stt" maxlength="60" placeholder="e.g. Talent briefing, Lens plan" value="${esc(st ? st.title || '' : '')}"><button type="button" class="stk-sw" id="stsw" aria-label="Sticky colour" style="background:${col}"></button></div>
       <div class="stk-cols" id="stcols" style="display:none">${STK_COLORS.map(([c, n]) => `<button type="button" class="stk-c ${c === col ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
-      <div class="seg ${fmt === 'bullet' ? 'right' : ''}" id="seg"><span class="seg-pill"></span>
-        <button type="button" class="seg-b ${fmt === 'text' ? 'on' : ''}" data-fmt="text">${ICON.para}Text</button>
-        <button type="button" class="seg-b ${fmt === 'bullet' ? 'on' : ''}" data-fmt="bullet">${ICON.blist}Bullet points</button></div>
-      <div id="stx" style="${fmt === 'text' ? '' : 'display:none'}"><textarea id="stbody" rows="7" placeholder="Write anything…">${esc(st && fmt === 'text' ? st.body || '' : '')}</textarea></div>
-      <div id="stl" style="${fmt === 'bullet' ? '' : 'display:none'}"><textarea id="nt" rows="3" placeholder="Add a point">${esc(st && fmt === 'bullet' ? st.body || '' : '')}</textarea></div>
+      <label class="f">Note</label><textarea id="stbody" rows="8" placeholder="Write anything. Type a dash and a space to start bullet points.">${esc(st ? stickyText(st) : '')}</textarea>
       <button class="btn primary block" id="sv">${st ? 'Save' : 'Add sticky'}</button>
       ${st ? `<button class="btn danger block" id="del">${ICON.trash}Delete sticky</button>` : ''}`, el => {
-      const seg = el.querySelector('#seg'), tx = el.querySelector('#stbody');
-      const nt = () => el.querySelector('#nt');
-      // switching format carries the content across: lines <-> bullet points
-      const setFmt = f => {
-        if (f === fmt) return;
-        if (f === 'bullet') {
-          const old = nt(), fresh = document.createElement('textarea');
-          fresh.id = 'nt'; fresh.rows = 3; fresh.placeholder = 'Add a point'; fresh.value = noteLines(tx.value).join('\n');
-          el.querySelector('#stl').innerHTML = ''; el.querySelector('#stl').appendChild(fresh);
-        } else tx.value = noteLines(nt().value).join('\n');
-        fmt = f;
-        seg.classList.toggle('right', f === 'bullet');
-        seg.querySelectorAll('.seg-b').forEach(b => b.classList.toggle('on', b.dataset.fmt === f));
-        el.querySelector('#stx').style.display = f === 'text' ? '' : 'none';
-        el.querySelector('#stl').style.display = f === 'bullet' ? '' : 'none';
-      };
-      seg.querySelectorAll('.seg-b').forEach(b => b.onclick = () => setFmt(b.dataset.fmt));
+      const tx = el.querySelector('#stbody');
+      liveBullets(tx);
       const sw = el.querySelector('#stsw'), cols = el.querySelector('#stcols');
       sw.onclick = () => { cols.style.display = cols.style.display === 'none' ? '' : 'none'; };
       cols.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { col = b.dataset.c; sw.style.background = col; cols.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b)); cols.style.display = 'none'; });
       el.querySelector('#sv').onclick = () => {
         const title = el.querySelector('#stt').value.trim();
-        const body = fmt === 'text' ? tx.value.trim() : nt().value.trim();
+        const body = tx.value.replace(/\s+$/, '');
         if (!title && !body) { toast('Give the sticky a title or some text.'); return; }
         const o = st || { id: uid() };
-        Object.assign(o, { title, fmt, body, color: col });
+        Object.assign(o, { title, body, color: col }); delete o.fmt;
         if (!st) arr.unshift(o);
         save(); closeSheet(); rerender();
       };
@@ -3747,8 +3764,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 37;
+  const APP_V = 38;
   const CHANGES = {
+    38: ['Stickies are now one text box. Type a dash and a space to start bullet points; press Enter twice to stop'],
     37: ['Stickies on the Notes tab: coloured, titled notes in text or bullet points. Tap one to open it',
       'Schedule: tap the pencil, then select a block to move it or drag its edges to resize in 15-minute steps'],
     36: ['Every drawer with a Save button shows "Not saved" when you change something. Tap it to save',

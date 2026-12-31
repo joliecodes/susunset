@@ -1528,3 +1528,8 @@ textarea.nhidden { display: none !important; }
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
 .stk-modal::before { content: ''; position: absolute; left: 0; top: 0; width: 33px; height: 33px; border-radius: 0 0 9px 0;
   background: linear-gradient(135deg, transparent 0 50%, color-mix(in srgb, var(--sc, #FFF1B5) 72%, #24323A) 50% 100%); }
+.stk-p { margin: 0 0 4px; }
+.stk-gap { margin: 0; height: 6px; }
+.stk-b .stk-ul { margin: 0 0 4px; }
+.modal-b .stk-p { margin-bottom: 8px; }
+.modal-b .stk-ul { margin: 0 0 8px; }
