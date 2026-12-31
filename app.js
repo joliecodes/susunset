@@ -315,7 +315,7 @@
     let y0 = null, dy = 0, fromTop = false;
     const start = (y, target) => {
       fromTop = !!target.closest('.grab, .pv-head, .pv-title') || el.scrollTop <= 0;
-      if (target.closest('input, textarea, button, a, [data-long]') && !target.closest('.grab')) { y0 = null; return; }
+      if (target.closest('input, textarea, button, a, [data-long], .dragsort') && !target.closest('.grab')) { y0 = null; return; }
       y0 = y; dy = 0; el.style.transition = 'none';
     };
     const move = (y, e) => {
@@ -339,6 +339,18 @@
   // every Notes box is a list like the To-do tab: one note per line, add with the field, × to remove
   const noteLines = v => (v || '').split('\n').map(l => l.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
   const noteHtml = v => { const l = noteLines(v); return l.length ? `<ul class="nlist ro">${l.map(x => `<li><span class="nb"></span><span class="grow">${esc(x)}</span></li>`).join('')}</ul>` : ''; };
+  // notes in a preview drawer you can tap to cross out; done lines are kept by their text on obj.noteDone
+  const noteCheckHtml = (obj) => { const l = noteLines(obj.note || ''), d = obj.noteDone || [];
+    return l.length ? `<ul class="nlist ro ncheck">${l.map((x, i) => `<li class="${d.includes(x) ? 'done' : ''}" data-ln="${i}"><span class="nb"></span><span class="grow">${esc(x)}</span></li>`).join('')}</ul>` : ''; };
+  function bindNoteCheck(el, obj) {
+    const ul = el.querySelector('.ncheck'); if (!ul) return;
+    ul.querySelectorAll('[data-ln]').forEach(li => li.onclick = () => {
+      const x = noteLines(obj.note || '')[+li.dataset.ln]; if (x == null) return;
+      const d = new Set(obj.noteDone || []); d.has(x) ? d.delete(x) : d.add(x);
+      obj.noteDone = [...d].filter(y => noteLines(obj.note || '').includes(y)); save();
+      li.classList.toggle('done', d.has(x));
+    });
+  }
   function noteWidget(ta) {
     if (ta.dataset.nw) return;
     ta.dataset.nw = '1';
@@ -2580,9 +2592,9 @@ ${settingsRows()}
       ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
       ${(() => {
         const fr = (b.shots || []).map(fid => { const bd = boardsOf(job).find(x => x.frames.some(f => f.id === fid)); return bd ? [bd, bd.frames.find(f => f.id === fid)] : null; }).filter(Boolean);
-        return fr.length ? `<label class="f">Shots</label><div class="pcol">${fr.map(([bd, f]) => { const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
+        return fr.length ? `<label class="f">Shots${fr.length > 1 ? ' <span class="opt">· hold to reorder</span>' : ''}</label><div class="pcol dragsort" id="bshots">${fr.map(([bd, f]) => { const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}" data-sid="${f.id}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
       })()}
-      ${b.note ? noteHtml(b.note) : ''}
+      ${b.note ? noteCheckHtml(b) : ''}
       <div id="vw"><button type="button" class="fold" id="hrf">${ICON.right}<span>Have ready <span class="opt">${b.items.length ? `· ${b.items.length}` : ''}</span></span></button><div id="hrb" style="display:none"><div id="att">${view()}</div>
         <button class="btn block" id="add">${ICON.plus}Item / Cast</button></div></div>
       <div id="pk" style="display:none"><label class="f">Add to this block</label><div id="pick">${pick()}</div>
@@ -2602,6 +2614,8 @@ ${settingsRows()}
       el.querySelector('#add').onclick = () => { el.querySelector('#vw').style.display = 'none'; el.querySelector('#pk').style.display = ''; };
       el.querySelector('#done').onclick = () => { el.querySelector('#pk').style.display = 'none'; el.querySelector('#vw').style.display = ''; };
       el.querySelector('#ed').onclick = () => schedSheet(`day|${s}|schedule`, b.id);
+      bindNoteCheck(el, b);
+      bindSortDrag(el.querySelector('#bshots'), '.shrow', ids => { b.shots = ids.concat((b.shots || []).filter(x => !ids.includes(x))); save(); });
       el.querySelectorAll('[data-tick]').forEach(x => x.onclick = () => {
         const f = allFrames(job).find(y => y.id === x.dataset.tick), li = f && linkedItem(job, f);
         if (!li) { toast('This scene isn’t on this day’s shotlist.'); return; }
@@ -3183,6 +3197,45 @@ ${settingsRows()}
   }
 
   // frames: hold, then drag up or down to reorder
+  // hold a row, then drag it up or down; onDrop gets the new order of data-sid values
+  function bindSortDrag(box, rowSel, onDrop) {
+    if (!box) return;
+    let li = null, timer = null, y0 = 0, base = 0, dragging = false;
+    const place = y => { li.style.transform = `translateY(${y - y0 - (li.offsetTop - base)}px)`; };
+    box.addEventListener('pointerdown', e => {
+      const r = e.target.closest(rowSel);
+      if (!r || e.target.closest('button, a, input')) return;
+      li = r; y0 = e.clientY; base = r.offsetTop; dragging = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        dragging = true; li.classList.add('dragging');
+        try { li.setPointerCapture(e.pointerId); } catch (err) {}
+        if (navigator.vibrate) navigator.vibrate(12);
+      }, 380);
+    });
+    box.addEventListener('pointermove', e => {
+      if (!li) return;
+      if (!dragging) { if (Math.abs(e.clientY - y0) > 10) { clearTimeout(timer); li = null; } return; }
+      place(e.clientY);
+      const r = li.getBoundingClientRect(), mid = r.top + r.height / 2;
+      const prev = li.previousElementSibling, next = li.nextElementSibling;
+      if (prev && prev.matches(rowSel) && mid < prev.getBoundingClientRect().top + prev.offsetHeight / 2) { box.insertBefore(li, prev); place(e.clientY); }
+      else if (next && next.matches(rowSel) && mid > next.getBoundingClientRect().top + next.offsetHeight / 2) { box.insertBefore(next, li); place(e.clientY); }
+    });
+    box.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
+    const end = () => {
+      clearTimeout(timer);
+      if (!li) return;
+      const r = li; li = null;
+      if (!dragging) return;
+      dragging = false; r.classList.remove('dragging'); r.style.transform = '';
+      const stop = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', stop, true); };
+      document.addEventListener('click', stop, true); setTimeout(() => document.removeEventListener('click', stop, true), 200);
+      onDrop([...box.querySelectorAll(rowSel)].map(x => x.dataset.sid));
+    };
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+  }
   function bindFrameDrag(job, b) {
     const ul = app.querySelector('.frows.sbl');
     if (!ul) return;
@@ -3267,7 +3320,8 @@ ${settingsRows()}
         ${f.day ? `<button class="btn xs" id="go">Go to day</button>` : ''}
       </div>
       ${f.img ? `<img class="fcard-img" src="${f.img}" alt="">` : ''}
-      ${f.note ? noteHtml(f.note) : ''}`, el => {
+      ${f.note ? noteCheckHtml(f) : ''}`, el => {
+      bindNoteCheck(el, f);
       el.querySelector('#ed').onclick = () => frameSheet(job, b, f);
       el.querySelector('#cal').onclick = () => frameDaySheet(job, b, f);
       const g = el.querySelector('#go'); if (g) g.onclick = () => { dayTab.shoot = 'shotlist'; closeSheet(); go(`/job/${job.id}/day/${f.day}`); };
@@ -3506,8 +3560,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 32;
+  const APP_V = 33;
   const CHANGES = {
+    33: ['Hold and drag to reorder shots in a schedule block',
+      'Tap a note in a scene or schedule block preview to cross it out'],
     32: ['The scene editor shows "Not saved" when you change something. Tap it to save',
       'Scene x of x and its arrows stay pinned at the top while you scroll'],
     31: ['Long-press a scene tag to rename it, change its colour or delete it'],

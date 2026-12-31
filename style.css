@@ -1450,3 +1450,10 @@ textarea.nhidden { display: none !important; }
 .fnav-t { display: inline-flex; align-items: center; gap: 8px; }
 .unsaved { border: 0; height: 26px; padding: 0 9px 0 6px; border-radius: 999px; background: #FBE7C6; color: #9A6413; font: inherit; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .unsaved svg { width: 14px; height: 14px; }
+/* block drawer: hold to reorder shots */
+.dragsort .shrow { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dragsort .shrow.dragging { position: relative; z-index: 3; background: #fff; border-radius: 12px; box-shadow: 0 8px 20px rgba(36, 50, 58, .22); }
+/* tap a note line in a preview drawer to cross it out */
+.ncheck li { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.ncheck li.done .grow { text-decoration: line-through; color: var(--muted); }
+.ncheck li.done .nb { opacity: .35; }
