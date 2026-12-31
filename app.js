@@ -143,12 +143,12 @@
   const fmtDot = s => `${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} · ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
   const gearMissing = job => ((job.ws && job.ws.job && job.ws.job.gear) || []).some(i => !i.got);
   // job bar: pinned on every job page, with the year view, storyboards, job folder and menu
-  function jobBar(job, here, backAct = 'back') {
+  function jobBar(job, here, backAct = 'back', day) {
     const on = k => here === k ? 'on' : '';
-    return `<header class="top jobbar">
+    return `<header class="top jobbar ${day ? 'jb-day' : ''}">
         <button class="icon-btn" data-act="go-home" aria-label="All jobs">${ICON.home}</button>
-        <div class="grow jb-name" data-act="jb-cal"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>
-        <button class="icon-btn hsc" data-act="jb-year" aria-label="Year overview">${ICON.yearcal}</button>
+        ${day ? `<div class="grow jb-name jb-dayname"><div class="sub" data-act="jb-cal">${esc(job.name)}</div><div class="jb-drow">${day.split('<span class="jb-arrows">')[0]}</div></div>${day.includes('<span class="jb-arrows">') ? '<span class="jb-arrows">' + day.split('<span class="jb-arrows">')[1] : ''}`
+          : `<div class="grow jb-name" data-act="jb-cal"><h2>${esc(job.name)}</h2>${job.client ? `<div class="sub">${esc(job.client)}</div>` : ''}</div>`}
         <button class="icon-btn hsc ${on('board')}" data-act="jb-board" aria-label="Storyboards">${ICON.board}</button>
         <button class="icon-btn hsc ${on('folder')}" data-act="jb-folder" aria-label="Job folder">${ICON.folder2}${gearMissing(job) ? `<span class="hbang">${ICON.bang}</span>` : ''}</button>
         <button class="icon-btn" data-act="jb-menu" aria-label="Job options">${ICON.more}</button>
@@ -2466,15 +2466,9 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
     }
 
     app.innerHTML = `
-      ${jobBar(job, 'day')}
+      ${jobBar(job, 'day', 'back', `<h3>${fmtDot(s)}</h3>${p ? `<button class="pill phase-pill" data-act="edit-phase" style="background:${c};color:${textOn(c)}" aria-label="Edit phase">${T.abbr || T.short}${total > 1 ? `<span class="pdn">${n}/${total}</span>` : ''}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}<span class="jb-arrows"><button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button><button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button></span>`)}
       ${pathBar(job, [])}
       <div class="daysticky ${S.ui.dockMin && nTiles > 4 ? 'dock-min' : ''}">
-      <div class="dayrow"><h3>${fmtDot(s)}</h3>
-        ${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">${n}/${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}
-        <span class="grow"></span>
-        <button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button>
-        <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
-      </div>
       ${hasRow || !canAddTab ? `<div class="attrow">${dlAny ? `<div class="apill dl ${dlAny.done ? 'done' : ''} ${tab === 'deadline' ? 'on' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}"><button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button><span class="ap-l">${dlAny.done ? 'Submitted' : dlAny.label ? `${esc(dlAny.label)} due` : 'Deadline'}</span></div>` : ''}${sbAll.map(b => `<button class="apill sb" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}<span class="ap-l">${esc(b.name)}</span>${ICON.right}</button>`).join('')}<button class="apill add" data-act="tab-more" data-scope="row" aria-label="Add a storyboard or deadline">${ICON.plus}</button></div>` : ''}
 <div class="tabgrid t4">${tabs.filter(([k]) => k !== 'deadline').map(([k, l]) => `<button class="tbtn tic ${k === tab ? 'on' : ''} ${k === 'schedule' && schedOffer ? 'offer' : ''}" data-act="tab" data-k="${k}" aria-label="${k === 'schedule' && schedOffer ? 'Add a schedule' : l}" title="${l}"><span class="tic-i">${ICON[TAB_IC[k]] || ICON.doc}</span>${tabOpen(k) ? `<span class="tic-b">${ICON.bang}</span>` : ''}</button>`).join('')}${canAddTab ? `<button class="tbtn tic add more" data-act="tab-more" aria-label="Add a tab"><span class="tic-i">${ICON.plus}</span></button>` : ''}</div>${nTiles > 4 ? `<button class="dock-line" data-act="dock-toggle" aria-label="${S.ui.dockMin ? 'Show all tabs' : 'Show one row of tabs'}"><span>${S.ui.dockMin ? ICON.chevDown : ICON.chevUp}${S.ui.dockMin ? 'show more' : 'show less'}</span></button>` : '<div class="sect-line"></div>'}<div class="tstrip"><div class="ts-main">
       ${p && tab === 'checklist' ? `<div class="tagbar">
@@ -3965,8 +3959,9 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 58;
+  const APP_V = 59;
   const CHANGES = {
+    59: ['Day pages: the date, phase and arrows now sit in the top bar, leaving more room for your tabs', 'Tap the phase pill to edit the phase', 'The year view button is gone from the top bar'],
     58: ['To-dos added to a block\'s notes get a hollow bullet, and ticking one ticks the to-do too', 'Slimmer tool row and filter pills'],
     57: ['Swipe a tick-box item to tick it off', 'To-do tab: filter row and "To-do today" title', 'Edit block: recent types first, Location and Shotlist fold away, add notes from your to-do list', 'Tap an hour on the schedule to add a block there, even over another one', 'Smaller tabs when the tab row is folded'],
     56: ['Scene cards now pop up over the page, so closing one keeps your place', 'Tap a storyboard pill to see its scenes in a pop-up card', 'Tap an item\'s name to open its card; tap the box only to tick it off', 'Every filter row starts on All, with a + to add a tag', 'Lightbulb tips on Notes and Stickies', 'Empty cards now say "Nothing here yet"'],
