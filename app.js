@@ -2269,10 +2269,10 @@ ${settingsRows()}
       const top = (x.s - from * 60) / 60 * HOUR_PX + 1;
       const h = Math.max(mins / 60 * HOUR_PX - 3, 22);
       const bc = blkColor(CUR.job, x.b), n = shotN(x.b);
-      const meta = `${tRange(x.b)}${n ? ` · ${n} shot${n > 1 ? 's' : ''}` : ''}`;
+      const meta = tRange(x.b);
       const cls = ['blk', 'tl-b', 'xk', mins <= 30 ? 'short' : '', mins >= 90 ? 'tall' : '', cols > 1 ? 'narrow' : '', cols > 2 ? 'tiny' : '', x.depth ? 'nested' : '', x.carry ? 'carry' : ''].filter(Boolean).join(' ');
       return `<div class="${cls}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${inset}px + (100% - ${inset}px) * ${x.col / cols} + ${x.col ? 2 : 0}px);width:calc((100% - ${inset}px) / ${cols} - ${cols > 1 ? 2 : 0}px);z-index:${1 + x.depth * 2}" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>
-        <div class="xk-ic">${kIcon(x.b)}</div>
+        <div class="xk-ic">${kIcon(x.b)}${n ? `<span class="xk-badge" aria-label="${n} shot${n > 1 ? 's' : ''}">${n}</span>` : ''}</div>
         <div class="xk-body"><div class="xk-t">${esc(x.b.title || 'Untitled')}</div><div class="xk-m">${meta}</div></div>
         ${x.b.link && cols === 1 ? `<a class="xk-map" href="${esc(x.b.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Map ↗</a>` : ''}</div>`;
     }).join('');
@@ -3838,8 +3838,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 48;
+  const APP_V = 49;
   const CHANGES = {
+    49: ['Every time block uses the same title and time size', 'Shot counts now show as a small badge on the block icon'],
     48: ['Schedule now looks like the trip planner: icon on the left of each block, times like 1 pm', 'Blocks of 30 min or less sit on one centred line; longer blocks keep text at the top', 'Overlapping blocks only step in when they start 30 min or more into another', 'Blocks show just the title, time and shot count'],
     47: ['Taller hours on the schedule, with half-hour guide lines, so blocks have more room',
       'Blocks of 40 minutes or more now show their time'],
