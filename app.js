@@ -291,6 +291,25 @@
     });
   }
   let SHEET_STILL = false;
+  // any drawer with a Save button: "! Not saved" floats top-right once something changes; tap it to save
+  function watchUnsaved(el) {
+    const sv = el.querySelector('#sv');
+    if (!sv || el.querySelector('#unsv') || sv.dataset.nosave !== undefined) return;
+    const snap = () => JSON.stringify([
+      [...el.querySelectorAll('input, textarea, select')].filter(x => x.type !== 'file').map(x => x.type === 'checkbox' || x.type === 'radio' ? x.checked : x.value),
+      [...el.querySelectorAll('.on, .sel, .picked, [aria-pressed="true"]')].map(x => (x.dataset.k || x.dataset.t || x.dataset.d || x.dataset.c || x.dataset.st || x.dataset.f || x.dataset.i || x.textContent.trim()).slice(0, 40)),
+      [...el.querySelectorAll('img')].map(x => (x.getAttribute('src') || '').slice(-30)),
+    ]);
+    let s0 = null;
+    setTimeout(() => { s0 = snap(); }, 60);
+    const bar = document.createElement('div'); bar.className = 'unsv-float';
+    bar.innerHTML = `<button type="button" class="unsaved" aria-label="Not saved. Tap to save" style="display:none">${ICON.bang}Not saved</button>`;
+    el.insertBefore(bar, el.firstChild.nextSibling);
+    const pill = bar.firstChild;
+    const check = () => { if (s0 !== null && el.isConnected) pill.style.display = snap() !== s0 ? '' : 'none'; };
+    ['input', 'change', 'click'].forEach(ev => el.addEventListener(ev, () => setTimeout(check, 0)));
+    pill.onclick = e => { e.stopPropagation(); sv.click(); };
+  }
   function sheet(html, mount, side) {
     if (sheetCur && sheetRoot.classList.contains('open') && !sheetCur.side) sheetStack.push(sheetCur);
     sheetCur = { html, mount, side };
@@ -301,6 +320,7 @@
     if (SHEET_STILL) { sheetRoot.classList.add('still'); SHEET_STILL = false; } else sheetRoot.classList.remove('still');
     if (mount) mount(el);
     clampChips(el);
+    watchUnsaved(el);
     if (!side) bindDrawerSwipe(el);
     return el;
   }
@@ -436,6 +456,7 @@
     return n;
   }
   function route() {
+    setTimeout(bindToTop, 0);
     closeSheet();
     if (S.jobs.reduce((a, j) => a + rollTodos(j), 0)) save();
     const parts = (location.hash.slice(1) || '/').split('/').filter(Boolean);
@@ -1489,6 +1510,25 @@ ${settingsRows()}
   const scroller = () => document.getElementById('vp');
   const scrollY0 = () => scroller() ? scroller().scrollTop : window.scrollY;
   const scrollToY = y => scroller() ? (scroller().scrollTop = y) : window.scrollTo(0, y);
+  // day pages: once the tab buttons scroll away, a small "Tabs" button takes you back up to them
+  const toTopCheck = () => {
+    const btn = document.getElementById('totop'), grid = app.querySelector('.tabgrid');
+    if (!btn) return;
+    const show = app.dataset.page === 'day' && grid && grid.getBoundingClientRect().bottom < (scroller() ? scroller().getBoundingClientRect().top : 0) + 60;
+    btn.classList.toggle('on', !!show);
+  };
+  const bindToTop = () => {
+    let btn = document.getElementById('totop');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'totop'; btn.className = 'totop'; btn.type = 'button'; btn.setAttribute('aria-label', 'Back to the tabs');
+      btn.innerHTML = `${ICON.up}Tabs`;
+      btn.onclick = () => { const sc = scroller() || window; sc.scrollTo({ top: 0, behavior: 'smooth' }); };
+      app.after(btn);
+      (scroller() || window).addEventListener('scroll', toTopCheck, { passive: true });
+    }
+    toTopCheck();
+  };
   function monthCells(job, ym) {
     const [y, m] = ym.split('-').map(Number);
     const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7; // Monday first
@@ -3111,7 +3151,7 @@ ${settingsRows()}
     const n = ids.length, shootC = colorOf(job, 'shoot');
     sheet(`<h2 class="sh-title">Send ${n} scene${n > 1 ? 's' : ''}</h2><p class="sh-sub">Shoot days are red. A free day becomes a shoot day.</p>
       <div class="mini" id="sm"></div><p class="muted small" id="mv"></p><div class="err" id="er"></div>
-      <button class="btn primary block" id="sv">Pick a day</button>`, el => {
+      <button class="btn primary block" id="sv" data-nosave>Pick a day</button>`, el => {
       const btn = el.querySelector('#sv'), mv = el.querySelector('#mv'), er = el.querySelector('#er');
       const paint = () => {
         btn.textContent = st.day ? `Send to ${fmtDot(st.day)}` : 'Pick a day';
@@ -3218,11 +3258,11 @@ ${settingsRows()}
     const place = y => { li.style.transform = `translateY(${y - y0 - (li.offsetTop - base)}px)`; };
     box.addEventListener('pointerdown', e => {
       const r = e.target.closest(rowSel);
-      if (!r || e.target.closest('button, a, input')) return;
+      if (!r || e.target.closest('.shtick, a, input')) return;   // the whole row can be held, except its tick box
       li = r; y0 = e.clientY; base = r.offsetTop; dragging = false;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        dragging = true; li.classList.add('dragging');
+        dragging = true; li.classList.add('dragging'); box.classList.add('sorting');
         try { li.setPointerCapture(e.pointerId); } catch (err) {}
         if (navigator.vibrate) navigator.vibrate(12);
       }, 380);
@@ -3242,7 +3282,7 @@ ${settingsRows()}
       if (!li) return;
       const r = li; li = null;
       if (!dragging) return;
-      dragging = false; r.classList.remove('dragging'); r.style.transform = '';
+      dragging = false; r.classList.remove('dragging'); box.classList.remove('sorting'); r.style.transform = '';
       const stop = ev => { ev.stopPropagation(); ev.preventDefault(); document.removeEventListener('click', stop, true); };
       document.addEventListener('click', stop, true); setTimeout(() => document.removeEventListener('click', stop, true), 200);
       onDrop([...box.querySelectorAll(rowSel)].map(x => x.dataset.sid));
@@ -3574,8 +3614,11 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 35;
+  const APP_V = 36;
   const CHANGES = {
+    36: ['Every drawer with a Save button shows "Not saved" when you change something. Tap it to save',
+      'A Tabs button takes you back up to the day\'s tabs once you scroll down',
+      'Hold anywhere on a shot to drag it into a new order in a schedule block'],
     35: ['Shots you add straight to a Shotlist can now go in schedule blocks too, under Other shots'],
     34: ['Schedule blocks no longer show notes on the timeline. Tap a block to see them'],
     33: ['Hold and drag to reorder shots in a schedule block',

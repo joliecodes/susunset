@@ -1457,3 +1457,11 @@ textarea.nhidden { display: none !important; }
 .ncheck li { cursor: pointer; user-select: none; -webkit-user-select: none; }
 .ncheck li.done .grow { text-decoration: line-through; color: var(--muted); }
 .ncheck li.done .nb { opacity: .35; }
+/* day pages: back up to the tab buttons */
+.totop { position: fixed; z-index: 6; right: max(16px, calc(50% - 264px)); bottom: calc(20px + var(--safe-b)); display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 6px 18px rgba(36,50,58,.25); opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .2s, transform .2s; }
+.totop.on { opacity: 1; transform: none; pointer-events: auto; }
+.totop svg { width: 17px; height: 17px; }
+.unsv-float { position: sticky; top: -8px; height: 0; z-index: 5; display: flex; justify-content: flex-end; }
+.unsv-float .unsaved { margin-top: 2px; box-shadow: 0 2px 8px rgba(36,50,58,.12); }
+.dragsort .shrow, .dragsort .shrow * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.dragsort.sorting { touch-action: none; }
