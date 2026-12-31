@@ -448,6 +448,7 @@
   }
   let PREV = '', LASTH = location.hash;
   window.addEventListener('hashchange', () => {
+    LSEL.path = null; LSEL.ids = new Set();
     PREV = LASTH; LASTH = location.hash; schedScroll = true;
     const m = location.hash.match(/^#\/job\/([^/]+)$/);
     if (m) { const j = getJob(m[1]); if (j) calJump[j.id] = viewMonth[j.id] || defaultMonth(j); }
@@ -476,13 +477,63 @@
   }
 
   app.addEventListener('click', e => {
+    // select mode on a list: tapping a row picks it instead of doing its usual thing
+    if (LSEL.path) {
+      const r = e.target.closest('[data-selrow]');
+      if (r && r.dataset.selrow === LSEL.path && !e.target.closest('.ltools')) {
+        e.preventDefault(); e.stopPropagation();
+        const id = r.dataset.id; LSEL.ids.has(id) ? LSEL.ids.delete(id) : LSEL.ids.add(id);
+        rerender(); return;
+      }
+    }
     const t = e.target.closest('[data-act]');
     if (!t || !app.contains(t)) return;
     const fn = ACT[t.dataset.act] || COMMON[t.dataset.act];
     if (fn) fn(t, e);
   });
+  // ---------- list select / clear all ----------
+  const LSEL = { path: null, ids: new Set(), shown: [] };
+  // pencil (select) + bin (clear all) for a list, or the select bar while selecting
+  function listTools(path, shownIds) {
+    if (!shownIds.length && LSEL.path !== path) return '';
+    if (LSEL.path === path) {
+      LSEL.shown = shownIds;
+      const all = shownIds.length && shownIds.every(id => LSEL.ids.has(id)), n = LSEL.ids.size;
+      return `<div class="ltools on"><button class="lt-txt" data-act="lsel-all" data-path="${esc(path)}">${all ? 'Deselect all' : 'Select all'}</button>
+        <button class="lt-txt danger" data-act="lsel-del" data-path="${esc(path)}" ${n ? '' : 'disabled'}>${ICON.trash}Delete${n ? ` (${n})` : ''}</button>
+        <button class="lt-txt done" data-act="lsel-done">Done</button></div>`;
+    }
+    return `<div class="ltools"><button class="ibtn" data-act="lsel" data-path="${esc(path)}" aria-label="Select items">${ICON.edit}</button><button class="ibtn" data-act="lclear" data-path="${esc(path)}" data-ids="${shownIds.join(',')}" aria-label="Clear all">${ICON.trash}</button></div>`;
+  }
+  const dropItems = (path, ids) => {
+    const set = new Set(ids);
+    if (path.startsWith('ck|')) {   // checklist: take items off this day, keep them in the job folder
+      const [, kind, d] = path.split('|');
+      listRef(CUR.job, `ws|job|${kind}`).forEach(it => { if (set.has(it.id)) it.days = (it.days || []).filter(x => x !== d); });
+      return;
+    }
+    const arr = listRef(CUR.job, path); for (let i = arr.length - 1; i >= 0; i--) if (set.has(arr[i].id)) arr.splice(i, 1);
+  };
+  const selCls = (path, id) => LSEL.path === path ? `selmode ${LSEL.ids.has(id) ? 'picked' : ''}` : '';
   // actions shared by every screen that shows lists or asset cards
   const COMMON = {
+    lsel: el => { LSEL.path = el.dataset.path; LSEL.ids = new Set(); rerender(); },
+    'lsel-done': () => { LSEL.path = null; LSEL.ids = new Set(); rerender(); },
+    'lsel-all': () => { const all = LSEL.shown.every(id => LSEL.ids.has(id)); LSEL.ids = all ? new Set() : new Set(LSEL.shown); rerender(); },
+    'lsel-del': el => {
+      const n = LSEL.ids.size; if (!n) return;
+      const ck = el.dataset.path.startsWith('ck|');
+      confirmSheet(ck ? `Remove ${n} item${n > 1 ? 's' : ''} from this day?` : `Delete ${n} item${n > 1 ? 's' : ''}?`, ck ? 'They stay in the job folder.' : 'This can\'t be undone.', ck ? 'Remove' : 'Delete', () => {
+        dropItems(el.dataset.path, [...LSEL.ids]); LSEL.path = null; LSEL.ids = new Set(); save(); rerender(); toast(`${n} deleted`);
+      });
+    },
+    lclear: el => {
+      const ids = el.dataset.ids.split(',').filter(Boolean), n = ids.length; if (!n) return;
+      if (el.dataset.path.startsWith('ck|')) return confirmSheet(`Take ${n === 1 ? 'this item' : `all ${n} items`} off this day?`, 'They stay in the job folder.', 'Remove all', () => { dropItems(el.dataset.path, ids); save(); rerender(); toast('Removed from this day'); });
+      confirmSheet(`Clear ${n === 1 ? 'this item' : `all ${n} items`}?`, CUR.tag ? 'Only the items showing under this filter are removed.' : 'Everything in this list is removed. This can\'t be undone.', 'Clear all', () => {
+        dropItems(el.dataset.path, ids); save(); rerender(); toast('Cleared');
+      });
+    },
     'item-pin': (t, e) => {
       e.stopPropagation();
       const arr = listRef(CUR.job, t.dataset.path), it = arr.find(x => x.id === t.dataset.id);
@@ -530,7 +581,7 @@
   /* ---------- Long press ---------- */
   let lpTimer = null, lpStart = null, lpFired = false;
   document.addEventListener('pointerdown', e => {
-    const t = e.target.closest('[data-long]');
+    const t = LSEL.path && e.target.closest('[data-selrow]') ? null : e.target.closest('[data-long]');
     lpFired = false;
     if (!t) return;
     lpStart = [e.clientX, e.clientY];
@@ -826,7 +877,7 @@ ${settingsRows()}
       const icon = kind === 'contacts' ? `<span class="av" ${avStyle(job, it)}>${initials(it.name)}</span>`
         : `<button class="av box gearchk ${it.got ? 'got' : ''}" ${it.got ? '' : avStyle(job, it)} data-act="gear-got" data-id="${it.id}" aria-label="${it.got ? 'Obtained' : 'Mark as obtained'}">${ICON.box}<i class="gb">✔︎</i></button>`;
       const sub = '';
-      return `<li class="frow2" data-act="f-card" data-kind="${kind}" data-id="${it.id}">${icon}
+      return `<li class="frow2 ${selCls(path, it.id)}" data-act="f-card" data-kind="${kind}" data-selrow="${path}" data-id="${it.id}">${LSEL.path === path ? '<span class="selc"></span>' : ''}${icon}
         <span class="fb"><span class="ft">${esc(it.name)}</span>${sub ? `<span class="fn">${sub}</span>` : ''}</span>
         ${itemActs(path, it, calBtn(job, (it.days || []).length, 'f-days', kind, it.id) + `<button class="ibtn" data-act="f-edit" data-kind="${kind}" data-id="${it.id}" aria-label="Edit">${ICON.edit}</button>`)}</li>`;
     };
@@ -839,7 +890,8 @@ ${settingsRows()}
       const label = kind === 'contacts' ? 'contact' : 'gear item';
       const got = kind === 'gear' ? all.filter(i => i.got).length : 0;
       const gotBar = kind === 'gear' && all.length ? `<div class="gotbar"><span class="muted small">Tap a box icon when it's sorted</span><span class="gotn">${got === all.length ? `<i class="gb on">✔︎</i>` : ''}<b>${got}</b> / ${all.length}</span></div>` : '';
-      return `${gotBar}${arr.length ? `<ul class="frows">${arr.map(i => row(path, i, kind)).join('')}</ul>` : `<p class="muted small" style="margin:14px 16px">No ${kind === 'contacts' ? 'contacts' : 'gear'} yet${CUR.tag || bsel ? ' here' : ''}.</p>`}
+      const tools = listTools(path, [...arr, ...general].map(i => i.id));
+      return `${tools ? `<div class="ltools-row">${tools}</div>` : ''}${gotBar}${arr.length ? `<ul class="frows">${arr.map(i => row(path, i, kind)).join('')}</ul>` : `<p class="muted small" style="margin:14px 16px">No ${kind === 'contacts' ? 'contacts' : 'gear'} yet${CUR.tag || bsel ? ' here' : ''}.</p>`}
         ${general.length ? `<div class="fgen">General · for the whole job</div><ul class="frows">${general.map(i => row(path, i, kind)).join('')}</ul>` : ''}
         <button class="btn add-phase" data-act="f-add" data-kind="${kind}" style="margin-top:4px">${ICON.plus}Add ${label}</button>`;
     };
@@ -1208,10 +1260,11 @@ ${settingsRows()}
       const arr = onDay(job, kind, s).filter(i => !sel || ckName(job, kind, i).toLowerCase() === sel.toLowerCase());
       if (!arr.length) return '';
       const done = arr.filter(i => i.checked && i.checked[s]).length;
-      return `<section class="panel"><div class="panel-h"><h5>${title}</h5><span class="muted small">${done}/${arr.length}</span></div><ul class="list">${arr.map(i => {
+      const lp = `ck|${kind}|${s}`;
+      return `<section class="panel"><div class="panel-h"><h5>${title}</h5><span class="muted small ckn">${done}/${arr.length}</span>${listTools(lp, arr.map(i => i.id))}</div><ul class="list">${arr.map(i => {
         const on = !!(i.checked && i.checked[s]);
         const sub = '';
-        return `<li class="item ${on ? 'done' : ''}" data-act="auto-toggle" data-kind="${kind}" data-id="${i.id}"><span class="mark check"><span>${ICON.check}</span></span>
+        return `<li class="item ${on ? 'done' : ''} ${selCls(lp, i.id)}" data-act="auto-toggle" data-kind="${kind}" data-selrow="${lp}" data-id="${i.id}">${LSEL.path === lp ? '<span class="selc"></span>' : `<span class="mark check"><span>${ICON.check}</span></span>`}
           <span class="txt">${esc(i.name)}${sub ? ` <span class="itag">${sub}</span>` : ''}</span>
           <span class="iacts">${ckTagPill(job, kind, i)}<button class="ibtn" data-act="auto-info" data-kind="${kind}" data-id="${i.id}" aria-label="Details">${ICON.info}</button>${calBtn(job, true, 'auto-days', kind, i.id)}<button class="ibtn" data-act="auto-edit" data-kind="${kind}" data-id="${i.id}" aria-label="Edit">${ICON.edit}</button><button class="ibtn" data-act="detach" data-kind="${kind}" data-id="${i.id}" aria-label="Remove from this day">${ICON.close}</button></span></li>`;
       }).join('')}</ul></section>`;
@@ -1888,11 +1941,11 @@ ${settingsRows()}
         : style === 'num' ? `<span class="mark num">${num}</span>` : '<span class="mark bullet"></span>';
       const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
-      return `<li class="item ${i.done ? 'done' : ''}" data-act="toggle" data-long="item" data-path="${esc(path)}" data-id="${i.id}">${mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
+      return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
-    const toggle = doneCount ? `<button class="hide-btn" data-act="hide" data-k="${hideKey}">${hide ? ICON.eye + `Show done (${doneCount})` : ICON.eyeOff + 'Hide done'}</button>` : '';
+    const toggle = doneCount ? `<button class="hide-btn ibtn" data-act="hide" data-k="${hideKey}" aria-label="${hide ? `Show ${doneCount} done` : 'Hide done'}" title="${hide ? `Show ${doneCount} done` : 'Hide done'}">${hide ? ICON.eye : ICON.eyeOff}</button>` : '';
     return `<section class="panel">
-      <div class="panel-h"><h5>${opts.color ? `<i class="dot" style="background:${opts.color}"></i>` : ''}${esc(opts.title || '')}</h5>${toggle}</div>
+      <div class="panel-h"><h5>${opts.color ? `<i class="dot" style="background:${opts.color}"></i>` : ''}${esc(opts.title || '')}</h5>${LSEL.path === path ? '' : toggle}${listTools(path, shown.map(i => i.id))}</div>
       <ul class="list">${items || `<li class="empty-list">${esc(opts.empty || 'Nothing here yet.')}</li>`}</ul>
       ${opts.noAdd ? '' : `<form class="add-row" data-path="${esc(path)}" autocomplete="off"><input placeholder="${esc(opts.placeholder || 'Add a note')}" enterkeyhint="done"><button type="submit" aria-label="Add">${ICON.plus}</button></form>`}
     </section>`;
@@ -1964,7 +2017,7 @@ ${settingsRows()}
     timed.forEach(x => { if (group.length && x.s >= gEnd) flush(); if (!group.length) gEnd = x.e; group.push(x); gEnd = Math.max(gEnd, x.e); });
     if (group.length) flush();
     const meta = b => tRange(b);
-    const kIcon = b => ICON[(BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot).icon];
+    const kIcon = b => kindInfo(CUR.job, b.kind || 'shoot').svg;
     const blkInner = b => `<div class="bt"><span class="btt">${esc(b.title || 'Untitled')}</span><span class="bki">${kIcon(b)}</span></div>
         ${(b.start || (b.items || []).length || b.loc || (b.shots || []).length) ? `<div class="bm">${b.start ? `<span class="btm">${meta(b)}</span>` : ''}${(() => {
           const ppl = (b.items || []).filter(k => k.startsWith('contacts:')).map(k => listRef(CUR.job, 'ws|job|contacts').find(c => `contacts:${c.id}` === k)).filter(Boolean);
@@ -2126,7 +2179,7 @@ ${settingsRows()}
       </div>` : p && p.type === 'shoot' && tab !== 'schedule' ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' && sbOn.length ? `
         <button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : tab === 'notes' ? '<span class="muted small">To-dos just for this day</span>' : tab === 'jnotes' ? '<span class="muted small">Pin up to 3 notes to the day drawer</span>' : ''}
-      </div>` : tab === 'schedule' ? `<div class="tagbar spacer sched-tools">${listRef(job, `day|${s}|schedule`).length ? `<button class="tchip add" data-act="sched-copy">${ICON.copy}Copy to another day</button><button class="tchip add" data-act="sched-clear">${ICON.trash}Clear day</button>` : `<span class="muted small">Tap the timeline to add a block · hold one to move it</span>`}</div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
+      </div>` : tab === 'schedule' ? `<div class="tagbar spacer sched-tools">${listRef(job, `day|${s}|schedule`).length ? `<span class="grow"></span><div class="ltools"><button class="ibtn" data-act="sched-copy" aria-label="Copy to another day" title="Copy to another day">${ICON.copy}</button><button class="ibtn" data-act="sched-clear" aria-label="Clear day" title="Clear day">${ICON.trash}</button></div>` : `<span class="muted small">Tap the timeline to add a block · hold one to move it</span>`}</div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
         <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-tagid="${t.id}">${esc(t.name)}</button>`).join('')}
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
@@ -2500,7 +2553,7 @@ ${settingsRows()}
       <div class="pcol"><h5>Cast</h5>${arr.filter(isPerson).map(rowFn).join('') || `<p class="muted small">${emptyC}</p>`}</div></div>`;
     const view = () => cols(rowV, attached(), 'None yet', 'None yet');
     const pick = () => cols(rowP, all(), 'Checklist is empty', 'No cast on this day');
-    sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><span class="bki lg" style="color:${blkColor(job, b)}">${ICON[(BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot).icon]}</span><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button></div>
+    sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><span class="bki lg" style="color:${blkColor(job, b)}">${kindInfo(job, b.kind || 'shoot').svg}</span><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button></div>
       ${b.start ? `<p class="card-line">${ICON.clock}${tRange(b)}${b.end && b.end < b.start && b.end !== '00:00' ? ' (next day)' : ''}</p>` : ''}
       ${b.loc ? `<p class="card-line">${ICON.pin}${esc(b.loc)}</p>` : ''}
       ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
@@ -2719,7 +2772,16 @@ ${settingsRows()}
   }
 
   const BLK_KINDS = { shoot: { name: 'Shoot', icon: 'camera' }, down: { name: 'Down time', icon: 'charge', color: '#D49A5E' }, other: { name: 'Other', icon: 'dots', color: '#8C95AE' } };
-  const blkColor = (job, b) => { const k = BLK_KINDS[b.kind || 'shoot'] || BLK_KINDS.shoot; return k.color || colorOf(job, 'shoot'); };
+  const BLK_SWATCH = ['#7FA7C9', '#86B59B', '#C69BC9', '#A9B86B', '#E59A8C', '#7DB9B6', '#B9A68F', '#D98FA8'];
+  const kindsOf = job => (job.blkKinds ||= []);
+  // { name, svg, color } for a block's kind: built-in or one the user made
+  const kindInfo = (job, k) => {
+    const c = kindsOf(job).find(x => x.id === k);
+    if (c) return { name: c.name, svg: (TAGI[c.icon] || TAGI.star)[1], color: c.color, custom: true };
+    const d = BLK_KINDS[k] || BLK_KINDS.shoot;
+    return { name: d.name, svg: ICON[d.icon], color: d.color || colorOf(job, 'shoot') };
+  };
+  const blkColor = (job, b) => kindInfo(job, b.kind || 'shoot').color;
   function schedSheet(path, id, hour) {
     const job = CUR.job, s = path.split('|')[1];
     const arr = listRef(job, path);
@@ -2752,7 +2814,8 @@ ${settingsRows()}
     const shotLabel = () => `Shots from storyboard <span class="opt">${shots.length ? `· ${shots.length} picked` : 'optional'}</span>`;
     sheet(`<h2 class="sh-title">${item ? 'Edit block' : 'Add to schedule'}</h2>
       <label class="f">Name</label><input id="tt" placeholder="e.g. Scene 3, Lunch, Call time" value="${esc(item ? item.title : '')}">
-      <div class="chips kinds" id="kd">${Object.entries(BLK_KINDS).map(([k, v]) => `<button type="button" class="chip kchip ${(item ? item.kind || 'shoot' : defKind) === k ? 'on' : ''}" data-k="${k}" style="--kc:${v.color || colorOf(job, 'shoot')}">${ICON[v.icon]}${v.name}</button>`).join('')}</div>
+      <div class="chips kinds" id="kd"></div>
+      <div class="kmk" id="kmk" style="display:none"></div>
       <div class="two">
         <div><label class="f">Start</label><input type="time" id="st" value="${st}"></div>
         <div><label class="f">End</label><input type="time" id="en" value="${en}"></div>
@@ -2766,7 +2829,54 @@ ${settingsRows()}
       <button class="btn primary block" id="sv">${item ? 'Save' : 'Add block'}</button>
       ${item ? `<button class="btn danger block" id="del">${ICON.trash}Delete</button>` : ''}`, el => {
       let kind = item ? item.kind || 'shoot' : defKind;
-      el.querySelectorAll('#kd [data-k]').forEach(c => c.onclick = () => { kind = c.dataset.k; el.querySelectorAll('#kd [data-k]').forEach(x => x.classList.toggle('on', x === c)); });
+      if (!BLK_KINDS[kind] && !kindsOf(job).some(x => x.id === kind)) kind = defKind;
+      const kd = el.querySelector('#kd'), kmk = el.querySelector('#kmk');
+      const paintKinds = () => {
+        const ids = [...Object.keys(BLK_KINDS), ...kindsOf(job).map(x => x.id)];
+        kd.innerHTML = ids.map(k => { const v = kindInfo(job, k); return `<button type="button" class="chip kchip ${kind === k ? 'on' : ''}" data-k="${k}" style="--kc:${v.color}">${v.svg}${esc(v.name)}</button>`; }).join('')
+          + (kindsOf(job).length < BLK_SWATCH.length ? `<button type="button" class="chip kchip kadd" data-new="1">${ICON.plus}Custom</button>` : '')
+          + (kindInfo(job, kind).custom ? `<button type="button" class="kedit" data-ed="1">${ICON.edit}Edit</button>` : '');
+        kd.querySelectorAll('[data-k]').forEach(c => c.onclick = () => { kind = c.dataset.k; kmk.style.display = 'none'; paintKinds(); });
+        const nb = kd.querySelector('[data-new]'); if (nb) nb.onclick = () => openKindMaker(null);
+        const eb = kd.querySelector('[data-ed]'); if (eb) eb.onclick = () => openKindMaker(kindsOf(job).find(x => x.id === kind));
+      };
+      // custom type maker: icon | colour swatch | name | tick
+      const openKindMaker = cur => {
+        const used = kindsOf(job).filter(x => x !== cur).map(x => x.color);
+        let ic = cur ? cur.icon : 'star', col = cur ? cur.color : BLK_SWATCH.find(c => !used.includes(c));
+        kmk.innerHTML = `<div class="kmk-row"><button type="button" class="kmk-ic" aria-label="Icon"></button><button type="button" class="kmk-sw" aria-label="Colour"></button>
+          <input class="kmk-in" maxlength="14" placeholder="Type name" value="${esc(cur ? cur.name : '')}"><button type="button" class="kmk-ok" aria-label="Save type">${ICON.check}</button></div>
+          <div class="kmk-pop kmk-icons" style="display:none">${Object.keys(TAGI).map(k => `<button type="button" class="tgic" data-i="${k}" aria-label="${TAGI[k][0]}">${TAGI[k][1]}</button>`).join('')}</div>
+          <div class="kmk-pop kmk-cols" style="display:none">${BLK_SWATCH.map(c => `<button type="button" class="kmk-c" data-c="${c}" style="--c:${c}" ${used.includes(c) ? 'disabled aria-label="Already used"' : ''}></button>`).join('')}</div>
+          ${cur ? `<button type="button" class="kmk-del">${ICON.trash}Delete this type</button>` : ''}`;
+        kmk.style.display = '';
+        const icB = kmk.querySelector('.kmk-ic'), swB = kmk.querySelector('.kmk-sw'), inp = kmk.querySelector('.kmk-in');
+        const pI = kmk.querySelector('.kmk-icons'), pC = kmk.querySelector('.kmk-cols');
+        const paint = () => {
+          icB.innerHTML = TAGI[ic][1]; icB.style.color = col; swB.style.background = col;
+          pI.querySelectorAll('[data-i]').forEach(b => b.classList.toggle('on', b.dataset.i === ic));
+          pC.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === col));
+        };
+        icB.onclick = () => { pC.style.display = 'none'; pI.style.display = pI.style.display === 'none' ? '' : 'none'; };
+        swB.onclick = () => { pI.style.display = 'none'; pC.style.display = pC.style.display === 'none' ? '' : 'none'; };
+        pI.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { ic = b.dataset.i; if (!inp.value.trim()) inp.value = TAGI[ic][0]; pI.style.display = 'none'; paint(); });
+        pC.querySelectorAll('[data-c]:not([disabled])').forEach(b => b.onclick = () => { col = b.dataset.c; pC.style.display = 'none'; paint(); });
+        kmk.querySelector('.kmk-ok').onclick = () => {
+          const name = inp.value.trim(); if (!name) { inp.focus(); return; }
+          if (cur) Object.assign(cur, { name, icon: ic, color: col });
+          else { const k = { id: 'k' + uid(), name, icon: ic, color: col }; kindsOf(job).push(k); kind = k.id; }
+          save(); kmk.style.display = 'none'; paintKinds();
+        };
+        const del = kmk.querySelector('.kmk-del');
+        if (del) del.onclick = () => {
+          // blocks of this type fall back to Other
+          Object.values(job.days || {}).forEach(d => (d.schedule || []).forEach(b => { if (b.kind === cur.id) b.kind = 'other'; }));
+          job.blkKinds = kindsOf(job).filter(x => x !== cur); if (kind === cur.id) kind = 'other';
+          save(); kmk.style.display = 'none'; paintKinds();
+        };
+        paint(); if (!cur) inp.focus();
+      };
+      paintKinds();
       const box = el.querySelector('#shl');
       const paint = () => {
         if (!box) return;
@@ -3266,8 +3376,12 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 28;
+  const APP_V = 29;
   const CHANGES = {
+    29: ['Lists have a pencil to select items (select all, delete) and a bin to clear them',
+      'Make your own schedule block types with an icon, a colour and a name: tap + Custom',
+      'Copy and clear a day\'s schedule with the two icons above it',
+      'Hide done is now just an eye'],
     28: ['Storyboards on a day are now buttons like the rest, with the storyboard icon on the right',
       'The (!) on day buttons now sits neatly on the right edge'],
     27: ['Day pages have a new button layout: Schedule and To-do sit up top, and Notes now has its own tab',
