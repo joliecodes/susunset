@@ -2236,8 +2236,16 @@ ${settingsRows()}
       const cols = [];
       group.forEach(x => { let c = cols.findIndex(endAt => endAt <= x.s); if (c < 0) { c = cols.length; cols.push(0); } cols[c] = x.e; x.col = c; });
       group.forEach(x => { x.n = cols.length; });
-      // nested like a stack of cards: a block that starts inside another sits on top of it, indented a step
-      group.forEach((x, i) => { x.depth = group.slice(0, i).filter(y => y.s <= x.s && x.s < y.e).length; });
+      // like the trip planner: a block that starts inside another sits on top of it, one step in;
+      // blocks that start at the same moment share that step side by side
+      group.forEach((x, i) => {
+        const parents = group.slice(0, i).filter(y => y.s < x.s && x.s < y.e);
+        x.depth = parents.length ? 1 + Math.max(...parents.map(y => y.depth)) : 0;
+      });
+      group.forEach(x => {
+        const sib = group.filter(y => y.s === x.s && y.depth === x.depth);
+        x.si = sib.indexOf(x); x.sn = sib.length;
+      });
       group = [];
     };
     timed.forEach(x => { if (group.length && x.s >= gEnd) flush(); if (!group.length) gEnd = x.e; group.push(x); gEnd = Math.max(gEnd, x.e); });
@@ -2266,7 +2274,7 @@ ${settingsRows()}
       const h = Math.max((x.e - x.s) / 60 * HOUR_PX, HOUR_PX / 2) + 1; // +1 so touching borders overlap into one line
       const short = (x.e - x.s) < 50, mid = !short && (x.e - x.s) < 80;
       const bc = blkColor(CUR.job, x.b);
-      return `<div class="blk tl-b ${x.depth ? 'nested' : ''} ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''} ${x.carry ? 'carry' : ''} ${x.e >= 1440 && !x.carry ? 'bleeds' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:${x.depth * 22}px;width:calc(100% - ${x.depth * 22}px);z-index:${1 + x.depth}" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
+      return `<div class="blk tl-b ${x.depth ? 'nested' : ''} ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''} ${x.carry ? 'carry' : ''} ${x.e >= 1440 && !x.carry ? 'bleeds' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.depth * 22}px + (100% - ${x.depth * 22}px) * ${x.si} / ${x.sn});width:calc((100% - ${x.depth * 22}px) / ${x.sn} - ${x.sn > 1 ? 4 : 0}px);z-index:${1 + x.depth}" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
     }).join('');
     let lines = '';
     const PADT = 14; // breathing room above 12:00AM
@@ -3829,8 +3837,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 45;
+  const APP_V = 46;
   const CHANGES = {
+    46: ['Blocks that start at the same time now sit side by side, on top of any block they start inside'],
     45: ['Overlapping schedule blocks now stack on top of each other, so every title and time shows in full'],
     44: ['In a schedule block, the edit and sticky buttons now sit neatly at the right of the title'],
     43: ['A schedule block\'s sticky button is always there: tap it to pick stickies, or to open them once added',
