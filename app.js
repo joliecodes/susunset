@@ -3395,7 +3395,13 @@ ${settingsRows()}
       const paintST = () => {
         stg.innerHTML = sceneTags(job).map(t => `<button type="button" class="chip stchip ${stags.includes(t.id) ? 'on' : ''}" data-st="${t.id}" style="--tc:${t.color}"><i class="sdot"></i>${esc(t.name)}</button>`).join('')
           + `<button type="button" class="chip add-chip keep" id="stnew">${ICON.plus}Tag</button>`;
-        stg.querySelectorAll('[data-st]').forEach(c => c.onclick = () => { const id = c.dataset.st; stags = stags.includes(id) ? stags.filter(x => x !== id) : [...stags, id]; paintST(); });
+        stg.querySelectorAll('[data-st]').forEach(c => {
+          let tm = null, held = false;
+          c.addEventListener('pointerdown', () => { held = false; tm = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(10); editST(sceneTags(job).find(t => t.id === c.dataset.st)); }, 500); });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => c.addEventListener(ev, () => clearTimeout(tm)));
+          c.addEventListener('contextmenu', e => e.preventDefault());
+          c.onclick = () => { if (held) return; const id = c.dataset.st; stags = stags.includes(id) ? stags.filter(x => x !== id) : [...stags, id]; paintST(); };
+        });
         stg.querySelector('#stnew').onclick = openST;
         clampChips(el);
       };
@@ -3405,6 +3411,32 @@ ${settingsRows()}
         if (!t) { t = { id: uid(), name, color }; sceneTags(job).push(t); }
         if (!stags.includes(t.id)) stags.push(t.id);
         save(); stmk.style.display = 'none'; paintST();
+      };
+      // long-press a tag: rename, recolour or delete it (for every scene in the job)
+      const editST = t => {
+        if (!t) return;
+        let col = t.color;
+        stmk.innerHTML = `<label class="f">Edit tag</label>
+          <div class="kmk-row"><button type="button" class="kmk-sw" aria-label="Colour"></button><input class="kmk-in" maxlength="14" value="${esc(t.name)}"><button type="button" class="kmk-ok" aria-label="Save tag">${ICON.check}</button></div>
+          <div class="kmk-pop kmk-cols st-cols" style="display:none">${SCENE_COLORS.map(c => `<button type="button" class="kmk-c" data-c="${c}" style="--c:${c}" aria-label="Colour"></button>`).join('')}</div>
+          <p class="muted small" style="margin:8px 2px 0">Changes apply to every scene with this tag.</p>
+          <button type="button" class="kmk-del">${ICON.trash}Delete this tag</button>`;
+        stmk.style.display = '';
+        const sw = stmk.querySelector('.kmk-sw'), pop = stmk.querySelector('.st-cols'), inp = stmk.querySelector('.kmk-in');
+        const paintC = () => { sw.style.background = col; pop.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === col)); };
+        sw.onclick = () => { pop.style.display = pop.style.display === 'none' ? '' : 'none'; };
+        pop.querySelectorAll('[data-c]').forEach(x => x.onclick = () => { col = x.dataset.c; pop.style.display = 'none'; paintC(); });
+        stmk.querySelector('.kmk-ok').onclick = () => {
+          const name = inp.value.trim(); if (!name) { inp.focus(); return; }
+          if (sceneTags(job).some(x => x !== t && sameName(x.name, name))) { toast(`There's already a ${name} tag.`); return; }
+          t.name = name; t.color = col; save(); stmk.style.display = 'none'; paintST();
+        };
+        stmk.querySelector('.kmk-del').onclick = () => {
+          boardsOf(job).forEach(bb => bb.frames.forEach(fr => { if (fr.stags) fr.stags = fr.stags.filter(x => x !== t.id); }));
+          job.sceneTags = sceneTags(job).filter(x => x !== t); stags = stags.filter(x => x !== t.id);
+          save(); stmk.style.display = 'none'; paintST(); toast('Tag deleted');
+        };
+        paintC(); inp.focus();
       };
       const openST = () => {
         const sug = SCENE_SUGGEST.filter(([n]) => !sceneTags(job).some(t => sameName(t.name, n)));
@@ -3466,8 +3498,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 30;
+  const APP_V = 31;
   const CHANGES = {
+    31: ['Long-press a scene tag to rename it, change its colour or delete it'],
     30: ['Storyboard scenes can have colour-coded tags like Wide, Close-up and Detail, or your own',
       'Scene tags show by name in the Shotlist and as colour dots on the storyboard',
       'Step through scenes with the arrows at the top of the scene editor',
