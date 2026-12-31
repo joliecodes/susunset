@@ -2209,7 +2209,7 @@ ${settingsRows()}
       ${general.length ? `<div class="fgen">General · for the whole job</div><div class="assets">${general.map(ab).join('')}</div>` : ''}`;
   }
 
-  const HOUR_PX = 56;
+  const HOUR_PX = 88; // same hour height as the trip planner
   const extraShots = (job, d) => listRef(job, `day|${d}|shotlist`).filter(i => !i.sb);
   function schedBlock(path, color) {
     const arr = listRef(CUR.job, path);
@@ -2272,13 +2272,14 @@ ${settingsRows()}
     const blocks = timed.map(x => {
       const top = (x.s - from * 60) / 60 * HOUR_PX;
       const h = Math.max((x.e - x.s) / 60 * HOUR_PX, HOUR_PX / 2) + 1; // +1 so touching borders overlap into one line
-      const short = (x.e - x.s) < 50, mid = !short && (x.e - x.s) < 80;
+      const short = (x.e - x.s) < 40, mid = !short && (x.e - x.s) < 55;
       const bc = blkColor(CUR.job, x.b);
       return `<div class="blk tl-b ${x.depth ? 'nested' : ''} ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''} ${x.carry ? 'carry' : ''} ${x.e >= 1440 && !x.carry ? 'bleeds' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.depth * 22}px + (100% - ${x.depth * 22}px) * ${x.si} / ${x.sn});width:calc((100% - ${x.depth * 22}px) / ${x.sn} - ${x.sn > 1 ? 4 : 0}px);z-index:${1 + x.depth}" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
     }).join('');
     let lines = '';
     const PADT = 14; // breathing room above 12:00AM
     for (let h = from; h < to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX + PADT}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
+    for (let h = from; h < to; h++) lines += `<div class="sl half" style="top:${(h - from) * HOUR_PX + HOUR_PX / 2 + PADT}px"></div>`;
     return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
       <div class="tl" style="height:${(to - from) * HOUR_PX + PADT}px">${timed.length ? `<div class="jumpwrap"><button type="button" class="jumpill">${ICON.down}Jump to first item</button></div>` : ''}${lines}<div class="lane" data-act="sched-add" data-from="${from}" style="top:${PADT}px">${blocks}</div></div>`;
   }
@@ -3837,8 +3838,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 46;
+  const APP_V = 47;
   const CHANGES = {
+    47: ['Taller hours on the schedule, with half-hour guide lines, so blocks have more room',
+      'Blocks of 40 minutes or more now show their time'],
     46: ['Blocks that start at the same time now sit side by side, on top of any block they start inside'],
     45: ['Overlapping schedule blocks now stack on top of each other, so every title and time shows in full'],
     44: ['In a schedule block, the edit and sticky buttons now sit neatly at the right of the title'],
