@@ -2115,7 +2115,7 @@ ${settingsRows()}
         : style === 'num' ? `<span class="mark num">${num}</span>` : '<span class="mark bullet"></span>';
       const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
-      const stp = '';
+      const stp = fr && /\|shotlist$/.test(path) ? sceneTagPills(job, fr) : '';
       return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}${stp ? `<span class="stp">${stp}</span>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn ibtn" data-act="hide" data-k="${hideKey}" aria-label="${hide ? `Show ${doneCount} done` : 'Hide done'}" title="${hide ? `Show ${doneCount} done` : 'Hide done'}">${hide ? ICON.eye : ICON.eyeOff}</button>` : '';
@@ -3600,7 +3600,7 @@ ${settingsRows()}
   const sceneTags = job => (job.sceneTags ||= []);
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   const sceneTagList = (job, f) => (f.stags || []).map(id => sceneTags(job).find(t => t.id === id)).filter(Boolean).sort(byName);
-  // with words: in the scene preview. On the storyboard list they're coloured dots
+  // with words: scene preview and shotlist. On the storyboard list they're coloured dots
   const sceneTagPills = (job, f) => sceneTagList(job, f)
     .map(t => `<span class="stag" style="background:${tint(t.color)};color:${deep(t.color)}"><i style="background:${t.color}"></i>${esc(t.name)}</span>`).join('');
   const sceneTagDots = (job, f) => { const ts = sceneTagList(job, f); return ts.length ? `<span class="sdots">${ts.map(t => `<i style="background:${t.color}" title="${esc(t.name)}"></i>`).join('')}</span>` : ''; };
@@ -3765,8 +3765,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 39;
+  const APP_V = 40;
   const CHANGES = {
+    40: ['Scene tags are back in the Shotlist with their names, in alphabetical order',
+      'Tidier, even spacing in the scene preview'],
     39: ['Scene tags now show by name in the scene preview, not in the Shotlist',
       'Tags on items are always in alphabetical order'],
     38: ['Stickies are now one text box. Type a dash and a space to start bullet points; press Enter twice to stop'],

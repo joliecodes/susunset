@@ -1533,3 +1533,7 @@ textarea.nhidden { display: none !important; }
 .stk-b .stk-ul { margin: 0 0 4px; }
 .modal-b .stk-p { margin-bottom: 8px; }
 .modal-b .stk-ul { margin: 0 0 8px; }
+/* scene drawer: even 12px rhythm between location, tags and day */
+.sheet .card-h + .card-line { margin-top: 12px; }
+.sheet .sc-tags { margin: 12px 0 0 !important; }
+.sheet .sc-day { margin: 12px 0 4px !important; }
