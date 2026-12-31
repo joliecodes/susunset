@@ -2445,7 +2445,7 @@ ${settingsRows()}
       'dock-toggle': () => { S.ui.dockMin = !S.ui.dockMin; save(); rerender(); },
       prevday: () => prevD && go(`/job/${job.id}/day/${prevD}`),
       nextday: () => nextD && go(`/job/${job.id}/day/${nextD}`),
-      tab: el => { dayTab[key] = el.dataset.k; if (el.dataset.k === 'schedule') schedScroll = true; rerender(); },
+      tab: el => { dayTab[key] = el.dataset.k; if (el.dataset.k === 'schedule') schedScroll = true; rerender(); if (el.dataset.k !== 'schedule') { scrollToY(0); requestAnimationFrame(() => scrollToY(0)); } },
       toggle: el => {
         const it = listRef(job, el.dataset.path).find(i => i.id === el.dataset.id);
         if (it) { it.done = !it.done; save(); rerender(); }
@@ -3855,8 +3855,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 54;
+  const APP_V = 55;
   const CHANGES = {
+    55: ['Switching tabs now opens each tab from the top, so nothing hides under the tabs'],
     54: ['Tighter, even spacing around show less / show more'],
     53: ['Tap "show less" on the line under the tabs to fold them into one row you can swipe, and "show more" to open them again', 'The + next to the deadline and storyboard pills only adds those', 'New icons for To-do, Checklist and Notes'],
     52: ['New chevron at the right of the tool row folds the tabs into one row you can swipe sideways', 'The tool row under the tabs is the same height on every tab'],
