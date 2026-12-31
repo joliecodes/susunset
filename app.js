@@ -34,6 +34,7 @@
     link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
     folder: sv('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
     play: sv('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>'),
+    sticky: sv('<path d="M5 4h14v10l-6 6H5z"/><path d="M13 20v-6h6"/>'),
     blist: sv('<circle cx="5" cy="7" r=".9"/><circle cx="5" cy="12" r=".9"/><circle cx="5" cy="17" r=".9"/><path d="M9 7h11M9 12h11M9 17h11"/>'),
     para: sv('<path d="M4 7h16M4 12h16M4 17h10"/>'),
     doc: sv('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'),
@@ -2077,17 +2078,26 @@ ${settingsRows()}
       ${arr.length ? `<div class="stk-grid">${arr.map(st => `<button class="stk-card" data-act="stk-open" data-path="${esc(path)}" data-id="${st.id}" style="--sc:${stkColor(st)}"><span class="stk-t">${esc(st.title || 'Untitled')}</span><span class="stk-b">${stickyBody(st)}</span></button>`).join('')}</div>`
         : `<p class="muted small stk-empty">Tap + to add a sticky: a titled note for briefs, plans or anything longer.</p>`}</div>`;
   }
-  // centred pop-up (not a drawer) to read a sticky
-  function stickyPopup(path, id) {
+  // where a day's stickies live (same place as its notes)
+  const stickyPathFor = (job, d) => { const p = phaseAt(job, d); return !p || p.type === 'shoot' ? `day|${d}|stickies` : `ws|${p.id}|stickies`; };
+  // centred pop-up (not a drawer) to read a sticky; with several, arrows step through them
+  function stickyPopup(path, id, ids) {
+    const list = ids && ids.length ? ids : [id];
     const st = listRef(CUR.job, path).find(x => x.id === id); if (!st) return;
+    const k = list.indexOf(id);
     closeModal();
     const m = document.createElement('div'); m.className = 'modal-root'; m.id = 'modal-root';
     m.innerHTML = `<div class="modal-bg"></div><div class="stk-shadow"><div class="modal stk-modal" role="dialog" aria-label="${esc(st.title || 'Sticky')}" style="--sc:${stkColor(st)}">
       <div class="modal-h"><h2>${esc(st.title || 'Untitled')}</h2><button class="icon-btn" id="me" aria-label="Edit sticky">${ICON.edit}</button><button class="icon-btn" id="mx" aria-label="Close">${ICON.close}</button></div>
-      <div class="modal-b">${stickyBody(st)}</div></div></div>`;
+      <div class="modal-b">${stickyBody(st)}</div></div>
+      ${list.length > 1 ? `<div class="stk-nav"><button class="icon-btn" id="mp" ${k > 0 ? '' : 'disabled'} aria-label="Previous sticky">${ICON.left}</button><span>${k + 1} / ${list.length}</span><button class="icon-btn" id="mn" ${k < list.length - 1 ? '' : 'disabled'} aria-label="Next sticky">${ICON.right}</button></div>` : ''}</div>`;
     sheetRoot.after(m);
     m.querySelector('.modal-bg').onclick = closeModal; m.querySelector('#mx').onclick = closeModal;
     m.querySelector('#me').onclick = () => { closeModal(); stickySheet(path, id); };
+    const mp = m.querySelector('#mp'), mn = m.querySelector('#mn');
+    if (mp) mp.onclick = () => { if (k > 0) stickyPopup(path, list[k - 1], list); };
+    if (mn) mn.onclick = () => { if (k < list.length - 1) stickyPopup(path, list[k + 1], list); };
+    if (list.length > 1) m.querySelector('.stk-shadow').style.animation = 'none';
   }
   function closeModal() { const m = document.getElementById('modal-root'); if (m) m.remove(); }
   function stickySheet(path, id) {
@@ -2752,7 +2762,10 @@ ${settingsRows()}
       <div class="pcol"><h5>Cast</h5>${arr.filter(isPerson).map(rowFn).join('') || `<p class="muted small">${emptyC}</p>`}</div></div>`;
     const view = () => cols(rowV, attached(), 'None yet', 'None yet');
     const pick = () => cols(rowP, all(), 'Checklist is empty', 'No cast on this day');
-    sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><span class="bki lg" style="color:${blkColor(job, b)}">${kindInfo(job, b.kind || 'shoot').svg}</span><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button></div>
+    const stPath = stickyPathFor(job, s), dayStickies = listRef(job, stPath);
+    b.stickies = (b.stickies || []).filter(x => dayStickies.some(t => t.id === x));
+    const stkBtn = () => b.stickies.length ? `<button class="stk-ib" id="stkb" aria-label="Open ${b.stickies.length} sticky note${b.stickies.length > 1 ? 's' : ''}">${ICON.sticky}${b.stickies.length > 1 ? `<i>${b.stickies.length}</i>` : ''}</button>` : '';
+    sheet(`<div class="card-h"><h2 class="sh-title">${esc(b.title || 'Untitled')}</h2><span class="bki lg" style="color:${blkColor(job, b)}">${kindInfo(job, b.kind || 'shoot').svg}</span><button class="icon-btn pv-edit" id="ed" aria-label="Edit block">${ICON.edit}</button><span id="stkslot">${stkBtn()}</span></div>
       ${b.start ? `<p class="card-line">${ICON.clock}${tRange(b)}${b.end && b.end < b.start && b.end !== '00:00' ? ' (next day)' : ''}</p>` : ''}
       ${b.loc ? `<p class="card-line">${ICON.pin}${esc(b.loc)}</p>` : ''}
       ${b.link ? `<p class="card-line">${ICON.link}<a href="${esc(b.link)}" target="_blank" rel="noopener">${esc(domainOf(b.link))}</a></p>` : ''}
@@ -2763,6 +2776,8 @@ ${settingsRows()}
           const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}" data-sid="${f.id}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
       })()}
       ${b.note ? noteCheckHtml(b) : ''}
+      ${dayStickies.length ? `<button type="button" class="fold" id="stf">${ICON.right}<span>Stickies <span class="opt" id="stn">${b.stickies.length ? `· ${b.stickies.length} added` : 'optional'}</span></span></button>
+        <div id="stc" class="chips" style="display:none">${dayStickies.map(t => `<button type="button" class="chip stkchip ${b.stickies.includes(t.id) ? 'on' : ''}" data-stk="${t.id}" style="--sc:${stkColor(t)}">${ICON.sticky}${esc(t.title || 'Untitled')}</button>`).join('')}</div>` : ''}
       <div id="vw"><button type="button" class="fold" id="hrf">${ICON.right}<span>Have ready <span class="opt">${b.items.length ? `· ${b.items.length}` : ''}</span></span></button><div id="hrb" style="display:none"><div id="att">${view()}</div>
         <button class="btn block" id="add">${ICON.plus}Item / Cast</button></div></div>
       <div id="pk" style="display:none"><label class="f">Add to this block</label><div id="pick">${pick()}</div>
@@ -2783,6 +2798,19 @@ ${settingsRows()}
       el.querySelector('#done').onclick = () => { el.querySelector('#pk').style.display = 'none'; el.querySelector('#vw').style.display = ''; };
       el.querySelector('#ed').onclick = () => schedSheet(`day|${s}|schedule`, b.id);
       bindNoteCheck(el, b);
+      const bindStk = () => { const sb = el.querySelector('#stkb'); if (sb) sb.onclick = () => stickyPopup(stPath, b.stickies[0], b.stickies); };
+      bindStk();
+      const stf = el.querySelector('#stf');
+      if (stf) {
+        stf.onclick = () => { const c = el.querySelector('#stc'), o = c.style.display === 'none'; c.style.display = o ? '' : 'none'; stf.classList.toggle('open', o); };
+        el.querySelectorAll('[data-stk]').forEach(c => c.onclick = () => {
+          const id = c.dataset.stk;
+          b.stickies = b.stickies.includes(id) ? b.stickies.filter(x => x !== id) : [...b.stickies, id];
+          save(); c.classList.toggle('on', b.stickies.includes(id));
+          el.querySelector('#stkslot').innerHTML = stkBtn(); bindStk();
+          el.querySelector('#stn').textContent = b.stickies.length ? `· ${b.stickies.length} added` : 'optional';
+        });
+      }
       bindSortDrag(el.querySelector('#bshots'), '.shrow', ids => { b.shots = ids.concat((b.shots || []).filter(x => !ids.includes(x))); save(); });
       el.querySelectorAll('[data-tick]').forEach(x => x.onclick = () => {
         const f = allFrames(job).find(y => y.id === x.dataset.tick), li = f && linkedItem(job, f);
@@ -3784,8 +3812,10 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 41;
+  const APP_V = 42;
   const CHANGES = {
+    42: ['Add stickies to a schedule block: open the block, then pick from Stickies',
+      'The sticky button on a block opens them all, with arrows to step through'],
     41: ['Select gear, assets or contacts in the job folder and send them to a day in one go',
       'Tapping into a text box no longer zooms in on iPhone'],
     40: ['Scene tags are back in the Shotlist with their names, in alphabetical order',

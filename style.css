@@ -1540,3 +1540,16 @@ textarea.nhidden { display: none !important; }
 .lt-txt.send { background: #F6DCD5; color: #B4472E; } .lt-txt.send:disabled { opacity: .45; }
 /* iPhone zooms into any text box under 16px when you tap it, so every field is 16px */
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select { font-size: 16px !important; }
+/* stickies on schedule blocks */
+.stk-ib { position: relative; width: 34px; height: 34px; border: 0; border-radius: 10px; background: #FFF1B5; color: #8A6D12; display: grid; place-items: center; padding: 0; margin-left: 2px; }
+.stk-ib svg { width: 18px; height: 18px; }
+.stk-ib i { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: #fff; font-style: normal; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
+.stkchip { background: var(--sc) !important; border-color: transparent !important; color: var(--ink) !important; opacity: .55; }
+.stkchip.on { opacity: 1; box-shadow: 0 0 0 2px var(--ink); }
+.stkchip svg { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; }
+.stk-nav { position: absolute; right: 0; top: -46px; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 999px; background: #fff; box-shadow: 0 6px 18px rgba(36,50,58,.2); font-size: 14px; font-weight: 700; color: var(--ink); }
+.stk-nav span { min-width: 40px; text-align: center; }
+.stk-nav .icon-btn { width: 32px; height: 32px; border-radius: 50%; }
+.stk-nav .icon-btn:disabled { opacity: .3; }
+.modal-root .stk-shadow { margin-top: 46px; }
+.modal-root { z-index: 70; }
