@@ -1310,3 +1310,51 @@ textarea.nhidden { display: none !important; }
 .set-h { margin-top: 18px !important; }
 /* schedule tools */
 .sched-tools .tchip svg { width: 13px; height: 13px; margin-right: 4px; }
+/* folder/checklist rows: smaller names, tags can't crowd them */
+.frow2 .ft { font-size: 15px; line-height: 1.25; overflow-wrap: break-word; }
+.ftags { display: flex; margin-top: 3px; }
+.ftags .itag.ib { max-width: 100%; min-width: 0; }
+.iacts .itag.ib { max-width: 110px; min-width: 0; }
+.iacts .itag.ib svg { flex: none; }
+.itag.ib .tgn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* tag icons */
+.tgi { display: inline-flex; align-items: center; justify-content: center; }
+.tgi svg { width: 15px; height: 15px; }
+.itag.ib.icon-only, .itag.icon-only { padding: 0 8px; min-width: 32px; justify-content: center; gap: 0; }
+.itag .tsep { opacity: .5; margin: 0 4px; }
+.tagbar .tchip .tgi svg { width: 16px; height: 16px; }
+.tagbar .tchip:has(.tgi) { padding-left: 11px; padding-right: 11px; }
+.chip svg { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; }
+.tsug { gap: 6px; }
+.tmk { display: flex; gap: 8px; align-items: center; }
+.tmk-ic { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px dashed var(--line); background: #fff; color: var(--muted); display: grid; place-items: center; }
+.tmk-ic.on { border: 0; background: var(--accent); color: #fff; }
+.tmk-ic svg { width: 20px; height: 20px; }
+.tmk-in { flex: 1; min-width: 0; margin: 0 !important; }
+.tmk-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.tgic { aspect-ratio: 1; border: 0; border-radius: 10px; background: #fff; color: var(--muted); display: grid; place-items: center; padding: 0; }
+.tgic svg { width: 19px; height: 19px; }
+.tgic.on { background: var(--accent); color: #fff; }
+.tgic.none { aspect-ratio: auto; grid-column: 1 / -1; padding: 9px; font: inherit; font-size: 13px; font-weight: 600; }
+.tagnew { margin-top: 4px; padding: 4px 12px 12px; border-radius: 14px; background: rgba(255,255,255,.55); }
+.itag .tgi svg, .itag.ib .tgi svg { width: 14px; height: 14px; }
+.tgic.none { aspect-ratio: 1; grid-column: auto; padding: 0; background: transparent; border: 1px dashed var(--line); }
+.tgic.none.on { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+.tgic.none svg { width: 16px; height: 16px; }
+.itag.icon-only { height: 22px; min-width: 34px; } .itag.icon-only .tgi svg { width: 15px; height: 15px; }
+/* day tabs as a 2-per-row button grid under the phase pill */
+.tabgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 16px 4px; }
+.tbtn { height: 39px; border: 0; border-radius: 12px; background: var(--soft); color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; }
+.tbtn.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(36,50,58,.08); }
+.tbtn .bang { width: 14px; height: 14px; }
+.tbtn.add { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); }
+.tbtn.add.on { border-color: var(--accent); color: var(--ink); background: #fff; }
+.tbtn.add svg { width: 15px; height: 15px; }
+#app[data-page=day] .daysticky .tagbar { margin-top: 10px; }
+/* tighter day header: phase pill and buttons sit closer to the date */
+#app[data-page=day] .subbar.crumbed { padding-top: 10px; }
+#app[data-page=day] .day-chip.pv-head { padding-top: 6px; }
+#app[data-page=day] .tabgrid { margin-top: 10px; }
+
+.tbtn.add.more { color: var(--muted); }
+.tbtn.add.more svg { width: 18px; height: 18px; }
