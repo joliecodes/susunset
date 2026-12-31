@@ -126,7 +126,8 @@
   const fmtShort = s => parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const fmtDay = s => parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   // 12-hour times: '07:00' -> '7am', '13:30' -> '1:30pm', '00:00' -> '12am'
-  const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const hh = h % 12 || 12, ap = h % 24 < 12 ? 'am' : 'pm'; return `${hh}:${pad(m)}${ap.toUpperCase()}`; };
+  const t12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const hh = h % 12 || 12, ap = h % 24 < 12 ? 'am' : 'pm'; return `${hh}:${pad(m)} ${ap}`; };
+  const hourLabel = h => `${h % 12 || 12} ${h % 24 < 12 ? 'am' : 'pm'}`;
   const tRange = b => b.start ? `${t12(b.start)}${b.end ? ` – ${t12(b.end)}` : ''}` : '';
   const fmtDot = s => `${parse(s).toLocaleDateString('en-GB', { weekday: 'short' })} · ${parse(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
   const gearMissing = job => ((job.ws && job.ws.job && job.ws.job.gear) || []).some(i => !i.got);
@@ -2230,26 +2231,19 @@ ${settingsRows()}
     timed.sort((x, y) => x.s - y.s || y.e - x.e);
     const untimed = arr.filter(b => !b.start);
     const from = 0, to = 24;
-    // side-by-side columns for overlapping blocks
-    let group = [], gEnd = -1;
-    const flush = () => {
-      const cols = [];
-      group.forEach(x => { let c = cols.findIndex(endAt => endAt <= x.s); if (c < 0) { c = cols.length; cols.push(0); } cols[c] = x.e; x.col = c; });
-      group.forEach(x => { x.n = cols.length; });
-      // like the trip planner: a block that starts inside another sits on top of it, one step in;
-      // blocks that start at the same moment share that step side by side
-      group.forEach((x, i) => {
-        const parents = group.slice(0, i).filter(y => y.s < x.s && x.s < y.e);
-        x.depth = parents.length ? 1 + Math.max(...parents.map(y => y.depth)) : 0;
-      });
-      group.forEach(x => {
-        const sib = group.filter(y => y.s === x.s && y.depth === x.depth);
-        x.si = sib.indexOf(x); x.sn = sib.length;
-      });
-      group = [];
-    };
-    timed.forEach(x => { if (group.length && x.s >= gEnd) flush(); if (!group.length) gEnd = x.e; group.push(x); gEnd = Math.max(gEnd, x.e); });
-    if (group.length) flush();
+    // same rules as the trip planner: a block that starts at least 30 min into a longer one sits on top of it,
+    // stepped in; blocks at the same depth that overlap share the width side by side
+    timed.forEach((x, i) => {
+      x.depth = 0;
+      timed.slice(0, i).forEach(p => { if (p.s <= x.s - 30 && p.e > x.s && p.depth + 1 > x.depth) x.depth = p.depth + 1; });
+    });
+    [...new Set(timed.map(x => x.depth))].forEach(d => {
+      let cluster = [], cEnd = -1;
+      const flush = () => { const ends = []; cluster.forEach(x => { let c = ends.findIndex(e => e <= x.s); if (c < 0) { c = ends.length; ends.push(x.e); } else ends[c] = x.e; x.col = c; }); cluster.forEach(x => { x.cols = ends.length; }); cluster = []; cEnd = -1; };
+      timed.filter(x => x.depth === d).forEach(x => { if (cluster.length && x.s >= cEnd) flush(); cluster.push(x); cEnd = Math.max(cEnd, x.e); });
+      if (cluster.length) flush();
+    });
+    const INDENT = 26;
     const meta = b => tRange(b);
     const kIcon = b => kindInfo(CUR.job, b.kind || 'shoot').svg;
     const blkInner = b => `<div class="bt"><span class="btt">${esc(b.title || 'Untitled')}</span><span class="bki">${kIcon(b)}</span></div>
@@ -2269,16 +2263,22 @@ ${settingsRows()}
           return bits && b.start ? '<span class="bsep">•</span>' + bits : bits;
         })()}</div>` : ''}
         ${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">${ICON.pin}${esc(domainOf(b.link))}</a>` : ''}`;
+    const shotN = b => { const xIds = extraShots(CUR.job, day).map(i => i.id); return (b.shots || []).filter(fid => allFrames(CUR.job).some(f => f.id === fid) || xIds.includes(fid)).length; };
     const blocks = timed.map(x => {
-      const top = (x.s - from * 60) / 60 * HOUR_PX;
-      const h = Math.max((x.e - x.s) / 60 * HOUR_PX, HOUR_PX / 2) + 1; // +1 so touching borders overlap into one line
-      const short = (x.e - x.s) < 40, mid = !short && (x.e - x.s) < 55;
-      const bc = blkColor(CUR.job, x.b);
-      return `<div class="blk tl-b ${x.depth ? 'nested' : ''} ${short ? 'short' : mid ? 'mid' : ''} ${x.b.link ? 'haslink' : ''} ${x.carry ? 'carry' : ''} ${x.e >= 1440 && !x.carry ? 'bleeds' : ''}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${x.depth * 22}px + (100% - ${x.depth * 22}px) * ${x.si} / ${x.sn});width:calc((100% - ${x.depth * 22}px) / ${x.sn} - ${x.sn > 1 ? 4 : 0}px);z-index:${1 + x.depth}" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>${blkInner(x.b)}${x.b.link ? `<a class="blk-link" href="${esc(x.b.link)}" target="_blank" rel="noopener" aria-label="Open location" onclick="event.stopPropagation()">${ICON.pin}</a>` : ''}</div>`;
+      const mins = x.e - x.s, inset = x.depth * INDENT, cols = x.cols || 1;
+      const top = (x.s - from * 60) / 60 * HOUR_PX + 1;
+      const h = Math.max(mins / 60 * HOUR_PX - 3, 22);
+      const bc = blkColor(CUR.job, x.b), n = shotN(x.b);
+      const meta = `${tRange(x.b)}${n ? ` · ${n} shot${n > 1 ? 's' : ''}` : ''}`;
+      const cls = ['blk', 'tl-b', 'xk', mins <= 30 ? 'short' : '', mins >= 90 ? 'tall' : '', cols > 1 ? 'narrow' : '', cols > 2 ? 'tiny' : '', x.depth ? 'nested' : '', x.carry ? 'carry' : ''].filter(Boolean).join(' ');
+      return `<div class="${cls}" style="--c:${bc};--bg:${tint(bc)};top:${top}px;height:${h}px;left:calc(${inset}px + (100% - ${inset}px) * ${x.col / cols} + ${x.col ? 2 : 0}px);width:calc((100% - ${inset}px) / ${cols} - ${cols > 1 ? 2 : 0}px);z-index:${1 + x.depth * 2}" data-act="sched-card" data-id="${x.b.id}" ${x.carry ? `data-day="${x.carry}"` : ''}>
+        <div class="xk-ic">${kIcon(x.b)}</div>
+        <div class="xk-body"><div class="xk-t">${esc(x.b.title || 'Untitled')}</div><div class="xk-m">${meta}</div></div>
+        ${x.b.link && cols === 1 ? `<a class="xk-map" href="${esc(x.b.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Map ↗</a>` : ''}</div>`;
     }).join('');
     let lines = '';
     const PADT = 14; // breathing room above 12:00AM
-    for (let h = from; h < to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX + PADT}px"><span>${t12(`${pad(h % 24)}:00`)}</span></div>`;
+    for (let h = from; h <= to; h++) lines += `<div class="sl" style="top:${(h - from) * HOUR_PX + PADT}px"><span>${hourLabel(h)}</span></div>`;
     for (let h = from; h < to; h++) lines += `<div class="sl half" style="top:${(h - from) * HOUR_PX + HOUR_PX / 2 + PADT}px"></div>`;
     return `      ${untimed.length ? `<div class="sched">${untimed.map(b => `<div class="blk" style="--c:${color};--bg:${tint(color)};margin-bottom:8px" data-act="sched-edit" data-id="${b.id}">${blkInner(b)}</div>`).join('')}</div>` : ''}
       <div class="tl" style="height:${(to - from) * HOUR_PX + PADT}px">${timed.length ? `<div class="jumpwrap"><button type="button" class="jumpill">${ICON.down}Jump to first item</button></div>` : ''}${lines}<div class="lane" data-act="sched-add" data-from="${from}" style="top:${PADT}px">${blocks}</div></div>`;
@@ -3838,8 +3838,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 47;
+  const APP_V = 48;
   const CHANGES = {
+    48: ['Schedule now looks like the trip planner: icon on the left of each block, times like 1 pm', 'Blocks of 30 min or less sit on one centred line; longer blocks keep text at the top', 'Overlapping blocks only step in when they start 30 min or more into another', 'Blocks show just the title, time and shot count'],
     47: ['Taller hours on the schedule, with half-hour guide lines, so blocks have more room',
       'Blocks of 40 minutes or more now show their time'],
     46: ['Blocks that start at the same time now sit side by side, on top of any block they start inside'],

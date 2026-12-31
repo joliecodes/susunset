@@ -1615,3 +1615,35 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .tl.editing .tl-b.picked { z-index: 30 !important; }
 .tl-b.dragging { z-index: 40 !important; }
 .tl .sl.half { border-top: 1px dashed rgba(36,50,58,.08); }
+/* ===== schedule timeline: same look as the trip planner (xkelamkabut) ===== */
+.tl .sl { left: 58px !important; right: 0; border-top: 1px solid var(--line); }
+.tl .sl:first-child { border-top: 1px solid var(--line); }
+.tl .sl span { left: -52px !important; top: -8px !important; width: 44px; text-align: right; font-size: 11px; font-weight: 600; color: var(--muted); }
+.tl .sl.half { left: 58px !important; border-top: 1px dashed #f1ece3 !important; }
+.tl .lane { left: 62px !important; right: 8px !important; }
+.tl .lane .tl-b.xk { display: flex !important; flex-direction: row !important; gap: 10px; align-items: flex-start !important; justify-content: flex-start !important;
+  padding: 8px 10px !important; border-radius: 10px !important; border: 0 !important; border-left: 4px solid var(--c) !important; background: var(--bg) !important;
+  box-shadow: 0 1px 3px rgba(36,50,58,.06) !important; overflow: hidden; }
+.tl .lane .tl-b.xk.nested { box-shadow: 0 0 0 2px #fff, 0 3px 10px rgba(36,50,58,.14) !important; }
+.tl-b.xk .xk-ic { width: 30px; height: 30px; border-radius: 8px; background: #fff; color: var(--c); display: grid; place-items: center; flex: none; }
+.tl-b.xk .xk-ic svg { width: 17px; height: 17px; }
+.tl-b.xk .xk-body { flex: 1; min-width: 0; }
+.tl-b.xk .xk-t { font-weight: 600; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.tl-b.xk .xk-m { font-size: 12px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.tl-b.xk .xk-map { flex: none; align-self: flex-start; display: inline-flex; align-items: center; height: 24px; margin: 3px 0 0 !important; padding: 0 9px; border-radius: 99px; background: #fff; color: var(--c) !important; font-size: 12px; font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; }
+/* 30 min or less: one centred row, title then time */
+.tl .lane .tl-b.xk.short { align-items: center !important; padding: 3px 8px !important; gap: 8px; }
+.tl-b.xk.short .xk-ic { width: 24px; height: 24px; border-radius: 7px; }
+.tl-b.xk.short .xk-ic svg { width: 14px; height: 14px; }
+.tl-b.xk.short .xk-body { display: flex; align-items: baseline; gap: 6px; }
+.tl-b.xk.short .xk-t { flex: 0 1 auto; }
+.tl-b.xk.short .xk-m { font-size: 11px; margin: 0; flex: 0 1 auto; }
+.tl-b.xk.short .xk-map { align-self: center; margin: 0 !important; }
+/* side by side */
+.tl .lane .tl-b.xk.narrow { padding: 6px 7px !important; gap: 6px; }
+.tl-b.xk.narrow .xk-t { font-size: 14px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tl-b.xk.narrow.short .xk-t { -webkit-line-clamp: 1; display: block; white-space: nowrap; }
+.tl-b.xk.narrow .xk-m { font-size: 11px; }
+.tl .lane .tl-b.xk.tiny { flex-direction: column !important; }
+.tl-b.xk.tiny .xk-m { display: none; }
+.tl-b.xk .bki, .tl-b.xk .bt, .tl-b.xk .bm { display: none; }
