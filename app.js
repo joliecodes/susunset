@@ -29,6 +29,7 @@
     copy: sv('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>'),
     trash: sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
     up: sv('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+    bulb: sv('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>'),
     chevUp: sv('<path d="M6 15l6-6 6 6"/>'),
     chevDown: sv('<path d="M6 9l6 6 6-6"/>'),
     dockOpen: sv('<path d="M15 4h5v5M20 4l-6.5 6.5"/><path d="M9 20H4v-5M4 20l6.5-6.5"/>'),
@@ -586,6 +587,7 @@
   const selCls = (path, id) => LSEL.path === path ? `selmode ${LSEL.ids.has(id) ? 'picked' : ''}` : '';
   // actions shared by every screen that shows lists or asset cards
   const COMMON = {
+    tips: el => sheet(`<h2 class="sh-title tips-title">${ICON.bulb}Tips</h2><ul class="tips-l">${(el.dataset.tips || '').split('|').map(t => `<li>${esc(t)}</li>`).join('')}</ul>`),
     'stk-new': el => stickySheet(el.dataset.path, null),
     'stk-open': el => stickyPopup(el.dataset.path, el.dataset.id),
     lsel: el => { LSEL.path = el.dataset.path; LSEL.ids = new Set(); rerender(); },
@@ -1001,9 +1003,9 @@ ${settingsRows()}
         ${job.boards.map(b => `<button class="tchip sbt ${folderBoard[`${job.id}|${tab}`] === b.id ? 'on' : ''}" data-act="fboard" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
       </div>` : ''}
       <div class="tagbar" style="margin:0 0 10px">
-        ${tags.length ? `<button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="ftag" data-id="">All</button>` : ''}
+        <button class="tchip ${!CUR.tag ? 'on' : ''}" data-act="ftag" data-id="">All</button>
         ${tags.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="ftag" data-id="${t.id}" data-long="ftag" ${tagIco(t) ? `aria-label="${esc(t.name)}"` : ''}>${tagIco(t) ? `<span class="tgi">${tagIco(t)}</span>` : esc(t.name)}</button>`).join('')}
-        <button class="tchip add" data-act="ftag-add">${ICON.plus}${tags.length ? 'Tag' : `Tag, e.g. ${examples[tab]}`}</button>
+        <button class="tchip add only" data-act="ftag-add" aria-label="Add a tag">${ICON.plus}</button>
       </div>
 
       ${tab === 'assets' ? assetsBlock('ws|job|assets') : listFor(tab)}
@@ -1351,12 +1353,12 @@ ${settingsRows()}
       if (!arr.length) return '';
       const done = arr.filter(i => i.checked && i.checked[s]).length;
       const lp = `ck|${kind}|${s}`;
-      return `<section class="panel"><div class="panel-h"><h5>${title}</h5><span class="muted small ckn">${done}/${arr.length}</span>${listTools(lp, arr.map(i => i.id))}</div><ul class="list">${arr.map(i => {
+      return `<section class="panel"><div class="panel-h"><h5>${title}<button class="h-add" data-act="attach" data-kinds="gear,assets" aria-label="Add gear or assets from job folder">${ICON.plus}</button></h5><span class="muted small ckn">${done}/${arr.length}</span>${listTools(lp, arr.map(i => i.id))}</div><ul class="list">${arr.map(i => {
         const on = !!(i.checked && i.checked[s]);
         const sub = '';
         return `<li class="item ${on ? 'done' : ''} ${selCls(lp, i.id)}" data-act="auto-toggle" data-kind="${kind}" data-selrow="${lp}" data-id="${i.id}">${LSEL.path === lp ? '<span class="selc"></span>' : `<span class="mark check"><span>${ICON.check}</span></span>`}
-          <span class="txt">${esc(i.name)}${sub ? ` <span class="itag">${sub}</span>` : ''}</span>
-          <span class="iacts">${ckTagPill(job, kind, i)}<button class="ibtn" data-act="auto-info" data-kind="${kind}" data-id="${i.id}" aria-label="Details">${ICON.info}</button>${calBtn(job, true, 'auto-days', kind, i.id)}<button class="ibtn" data-act="auto-edit" data-kind="${kind}" data-id="${i.id}" aria-label="Edit">${ICON.edit}</button><button class="ibtn" data-act="detach" data-kind="${kind}" data-id="${i.id}" aria-label="Remove from this day">${ICON.close}</button></span></li>`;
+          <span class="txt nm" ${LSEL.path === lp ? '' : `data-act="auto-info" data-kind="${kind}" data-id="${i.id}"`}>${esc(i.name)}${sub ? ` <span class="itag">${sub}</span>` : ''}</span>
+          <span class="iacts">${ckTagPill(job, kind, i)}${calBtn(job, true, 'auto-days', kind, i.id)}<button class="ibtn" data-act="auto-edit" data-kind="${kind}" data-id="${i.id}" aria-label="Edit">${ICON.edit}</button><button class="ibtn" data-act="detach" data-kind="${kind}" data-id="${i.id}" aria-label="Remove from this day">${ICON.close}</button></span></li>`;
       }).join('')}</ul></section>`;
     };
     return block('gear', 'Gear') + block('assets', 'Assets');
@@ -2084,12 +2086,13 @@ ${settingsRows()}
     flush();
     return out.join('');
   };
+const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc(tips.join('|'))}" aria-label="Tips">${ICON.bulb}</button>`;
   function stickyBlock(path) {
     const arr = listRef(CUR.job, path);
     return `<div class="stk-wrap">
-      <div class="stk-h"><h5>Stickies</h5><button class="stk-plus" data-act="stk-new" data-path="${esc(path)}" aria-label="Add a sticky">${ICON.plus}</button></div>
+      <div class="stk-h"><h5>Stickies</h5>${tipsBtn(['A sticky is a titled note for briefs, plans or anything longer', 'Tap a sticky to open it', 'Start a line with - to make a bullet list'])}<button class="stk-plus" data-act="stk-new" data-path="${esc(path)}" aria-label="Add a sticky">${ICON.plus}</button></div>
       ${arr.length ? `<div class="stk-grid">${arr.map(st => `<button class="stk-card" data-act="stk-open" data-path="${esc(path)}" data-id="${st.id}" style="--sc:${stkColor(st)}"><span class="stk-t">${esc(st.title || 'Untitled')}</span><span class="stk-b">${stickyBody(st)}</span></button>`).join('')}</div>`
-        : `<p class="muted small stk-empty">Tap + to add a sticky: a titled note for briefs, plans or anything longer.</p>`}</div>`;
+        : `<p class="muted small stk-empty">Nothing here yet</p>`}</div>`;
   }
   // where a day's stickies live (same place as its notes)
   const stickyPathFor = (job, d) => { const p = phaseAt(job, d); return !p || p.type === 'shoot' ? `day|${d}|stickies` : `ws|${p.id}|stickies`; };
@@ -2130,6 +2133,35 @@ ${settingsRows()}
     bind();
     m.querySelector('.modal-bg').onclick = () => { closeModal(); onDone(sel); };
     m.querySelector('#pd').onclick = () => { closeModal(); onDone(sel); };
+  }
+  // a storyboard as a pop card over the day page: scenes with ticks, picture and edit buttons
+  function boardPopup(job, b) {
+    closeModal();
+    const shootC = colorOf(job, 'shoot');
+    const rows = () => b.frames.map((f, k) => {
+      const item = linkedItem(job, f), done = item && item.done;
+      return `<li class="frow ${done ? 'shot' : ''}" data-f="${f.id}">
+        <span class="no ${done ? 'ok' : ''}">${done ? ICON.check : k + 1}</span>
+        <span class="fb"><span class="ft">${esc(f.title || 'Untitled scene')}</span></span>
+        <span class="iacts sacts">
+          <button class="ibtn ${f.img ? 'picon' : ''}" data-pic="${f.id}" aria-label="${f.img ? 'Picture' : 'Add a picture'}" ${f.img ? `style="background:${tint(b.color)};color:${deep(b.color)}"` : ''}>${ICON.image}</button>
+          <button class="ibtn" data-ed="${f.id}" aria-label="Edit scene">${ICON.edit}</button>
+        </span></li>`;
+    }).join('');
+    const m = document.createElement('div'); m.className = 'modal-root'; m.id = 'modal-root';
+    m.innerHTML = `<div class="modal-bg"></div><div class="modal sb-modal" role="dialog" aria-label="${esc(b.name)}">
+      <div class="modal-h"><h2><i class="dot hdot" style="background:${b.color}"></i>${esc(b.name)}</h2><button class="icon-btn" id="mo" aria-label="Open storyboard">${ICON.right}</button><button class="icon-btn" id="mx" aria-label="Close">${ICON.close}</button></div>
+      <div class="modal-b">${b.frames.length ? `<ul class="frows sbl sbp-list">${rows()}</ul>` : '<p class="muted">No scenes yet</p>'}</div>
+      <input type="file" id="bpf" accept="image/*" hidden></div>`;
+    sheetRoot.after(m);
+    const byF = id => b.frames.find(f => f.id === id);
+    let picFor = null; const pf = m.querySelector('#bpf');
+    pf.onchange = () => { const fl = pf.files[0]; pf.value = ''; if (fl && picFor) compressImage(fl).then(d => { picFor.img = d; save(); boardPopup(job, b); }).catch(() => toast("Couldn't read that image.")); };
+    m.querySelector('.modal-bg').onclick = closeModal; m.querySelector('#mx').onclick = closeModal;
+    m.querySelector('#mo').onclick = () => { closeModal(); go(`/job/${job.id}/board/${b.id}`); };
+    m.querySelectorAll('[data-pic]').forEach(x => x.onclick = e => { e.stopPropagation(); const f = byF(x.dataset.pic); if (f.img) frameCard(job, b, f, () => boardPopup(job, b)); else { picFor = f; pf.click(); } });
+    m.querySelectorAll('[data-ed]').forEach(x => x.onclick = e => { e.stopPropagation(); closeModal(); frameSheet(job, b, byF(x.dataset.ed)); });
+    m.querySelectorAll('[data-f]').forEach(x => x.onclick = () => frameCard(job, b, byF(x.dataset.f), () => boardPopup(job, b)));
   }
   function closeModal() { const m = document.getElementById('modal-root'); if (m) m.remove(); }
   function stickySheet(path, id) {
@@ -2177,12 +2209,12 @@ ${settingsRows()}
       const fr = i.sb && allFrames(job).find(x => x.id === i.sb);
       const thumb = fr && fr.img ? `<img class="thumb" src="${fr.img}" alt="">` : '';
       const stp = fr && /\|shotlist$/.test(path) ? sceneTagPills(job, fr) : '';
-      return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt">${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}${stp ? `<span class="stp">${stp}</span>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
+      return `<li class="item ${i.done ? 'done' : ''} ${selCls(path, i.id)}" data-act="toggle" data-long="item" data-selrow="${esc(path)}" data-path="${esc(path)}" data-id="${i.id}">${LSEL.path === path ? '<span class="selc"></span>' : mark}<span class="txt" ${i.sb && /\|shotlist$/.test(path) && LSEL.path !== path ? `data-act="shot-info" data-id="${i.sb}"` : ''}>${esc(i.text)}${i.from && /\|todo$/.test(path) ? `<small class="from">From ${fmtDot(i.from)}</small>` : ''}${stp ? `<span class="stp">${stp}</span>` : ''}</span>${thumb}${itemActs(path, i)}</li>`;
     }).join('');
     const toggle = doneCount ? `<button class="hide-btn ibtn" data-act="hide" data-k="${hideKey}" aria-label="${hide ? `Show ${doneCount} done` : 'Hide done'}" title="${hide ? `Show ${doneCount} done` : 'Hide done'}">${hide ? ICON.eye : ICON.eyeOff}</button>` : '';
     return `<section class="panel">
-      <div class="panel-h"><h5>${opts.color ? `<i class="dot" style="background:${opts.color}"></i>` : ''}${esc(opts.title || '')}</h5>${LSEL.path === path ? '' : toggle}${listTools(path, shown.map(i => i.id))}</div>
-      <ul class="list">${items || `<li class="empty-list">${esc(opts.empty || 'Nothing here yet.')}</li>`}</ul>
+      <div class="panel-h"><h5>${opts.color ? `<i class="dot" style="background:${opts.color}"></i>` : ''}${esc(opts.title || '')}${opts.tips ? tipsBtn(opts.tips) : ''}</h5>${LSEL.path === path ? '' : toggle}${listTools(path, shown.map(i => i.id))}</div>
+      <ul class="list">${items || `<li class="empty-list">${esc(opts.empty || 'Nothing here yet')}</li>`}</ul>
       ${opts.noAdd ? '' : `<form class="add-row" data-path="${esc(path)}" autocomplete="off"><input placeholder="${esc(opts.placeholder || 'Add a note')}" enterkeyhint="done"><button type="submit" aria-label="Add">${ICON.plus}</button></form>`}
     </section>`;
   }
@@ -2194,7 +2226,7 @@ ${settingsRows()}
   function itemActs(path, it, pre = '', opts = {}) {
     let tagBtn = '';
     if (path.endsWith('|shotlist')) {
-      tagBtn = it.sb ? `<button class="ibtn" data-act="shot-info" data-id="${it.sb}" aria-label="Scene card">${ICON.info}</button>` : '';
+      tagBtn = '';
     } else if (canTag(path) && !CUR.noTag) {
       const tobs = tagIds(it).map(id => curTags().find(x => x.id === id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
       const tg = tobs.length;
@@ -2357,10 +2389,10 @@ ${settingsRows()}
       : k === 'shotlist' ? listRef(job, `day|${s}|shotlist`).some(i => !i.done)
       : k === 'deadline' ? !!(dl && !dl.done) : false;
     let content = '';
-    const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Things to do or deliver on this day.' });
+    const todoBlock = () => listBlock(`day|${s}|todo`, { title: 'To-do', style: 'check', placeholder: 'e.g. Send deck to talents', empty: 'Nothing here yet' });
     if (tab === 'checklist' && !isShoot) {
       CUR.noTag = true;
-      content = autoChecklist(job, s, CUR.ckTag) + `<button class="btn add-phase" data-act="attach" data-kinds="gear,assets" style="margin-top:0">${ICON.plus}Add gear or assets from job folder</button>`;
+      content = autoChecklist(job, s, CUR.ckTag) + (onDay(job, 'gear', s).length || onDay(job, 'assets', s).length ? '' : `<button class="btn attach-big" data-act="attach" data-kinds="gear,assets">${ICON.plus}Add gear or assets from job folder</button>`);
     } else if (tab === 'crew') {
       CUR.noTag = true;
       content = crewBlock(job, s, CUR.teamTag);
@@ -2377,7 +2409,7 @@ ${settingsRows()}
       const shared = p && p.type !== 'shoot' && !T.milestone && total > 1
         ? `<p class="hint">Notes are shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}</p>` : '';
       const stPath = notesPath.replace(/\|(notes|miscNotes)$/, '|stickies');
-      content = shared + listBlock(notesPath, { title: p && T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note' }) + stickyBlock(stPath);
+      content = shared + listBlock(notesPath, { title: p && T.milestone ? (p.label || T.name) : 'Notes', placeholder: 'Add a note', tips: ['Pin up to 3 notes to the day drawer', 'Tap to strike out · long-press to edit'] }) + stickyBlock(stPath);
     } else if (tab === 'clients' || tab === 'assets') {
       const shared = p && !isShoot && !T.milestone && total > 1 ? `<p class="hint">Shared across the whole ${T.short.toLowerCase()} phase · ${fmtRange(p.start, p.end)}</p>` : '';
       if (tab === 'assets') content = shared + assetsBlock(xbase + 'assets');
@@ -2386,16 +2418,14 @@ ${settingsRows()}
         + listBlock(xbase + 'fromClient', { title: 'Notes from client', placeholder: 'Add client feedback' });
     } else if (p.type === 'shoot') {
       const base = `day|${s}|`;
-      if (tab === 'checklist') content = autoChecklist(job, s, CUR.ckTag) + othersBlock(job, s, CUR.ckTag)
-        + `<button class="btn add-phase" data-act="attach" data-kinds="gear,assets" style="margin-top:0">${ICON.plus}Add gear or assets from job folder</button>`;
+      if (tab === 'checklist') content = autoChecklist(job, s, CUR.ckTag) + (onDay(job, 'gear', s).length || onDay(job, 'assets', s).length ? '' : `<button class="btn attach-big" data-act="attach" data-kinds="gear,assets">${ICON.plus}Add gear or assets from job folder</button>`) + othersBlock(job, s, CUR.ckTag);
       if (tab === 'shotlist') {
         const bOn = boardsOn(job, s), inB = id => bOn.some(b => b.frames.some(f => f.id === id));
         content = bOn.filter(b => !CUR.sb || CUR.sb === b.id).map(b => listBlock(base + 'shotlist', {
           title: `Shotlist · ${b.name}`, style: 'num', noAdd: true, color: b.color,
-          empty: 'No scenes on this day yet. Send some from the storyboard below.',
+          empty: 'Nothing here yet',
           filter: i => i.sb && b.frames.some(f => f.id === i.sb), order: i => b.frames.findIndex(f => f.id === i.sb) })).join('')
-          + (CUR.sb ? '' : listBlock(base + 'shotlist', { title: 'Shotlist', style: 'num', filter: i => !i.sb || !inB(i.sb), placeholder: 'Add a shot', empty: bOn.length ? 'Extra shots that aren’t on a storyboard.' : 'No shots yet. Add them here, or send scenes from a storyboard.' }))
-          + `<button class="sb-row" data-act="send-frames">${ICON.board}<span class="grow"><b>Storyboard</b><small>Send scenes to this shoot day</small></span>${ICON.right}</button>`;
+          + (CUR.sb ? '' : listBlock(base + 'shotlist', { title: 'Shotlist', style: 'num', filter: i => !i.sb || !inB(i.sb), placeholder: 'Add a shot', empty: 'Nothing here yet' }));
       }
       if (tab === 'schedule') content = schedBlock(base + 'schedule', c);
     } else {
@@ -2422,23 +2452,23 @@ ${settingsRows()}
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
         ${CUR.ckNames.map(n => `<button class="tchip ${CUR.ckTag === n ? 'on' : ''}" data-act="cktag" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
-        ${!CUR.ckNames.length ? '<span class="muted small" style="align-self:center">Tag checklist items to filter them here</span>' : ''}
+        <button class="tchip add only" data-act="ck-tag-add" aria-label="Add a tag">${ICON.plus}</button>
       </div>` : tab === 'crew' ? `<div class="tagbar">
         <button class="tchip ${!CUR.teamTag ? 'on' : ''}" data-act="teamtag" data-id="">All</button>
         ${CUR.teamTags.map(t => `<button class="tchip ${CUR.teamTag === t.id ? 'on' : ''}" data-act="teamtag" data-id="${t.id}">${esc(t.name)}</button>`).join('')}
-      </div>` : p && p.type === 'shoot' && tab !== 'schedule' ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' && sbOn.length ? `
-        <button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
-        ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : tab === 'notes' ? '<span class="muted small">To-dos just for this day</span>' : tab === 'jnotes' ? '<span class="muted small">Pin up to 3 notes to the day drawer</span>' : ''}
+        <button class="tchip add only" data-act="team-tag-add" aria-label="Add a tag">${ICON.plus}</button>
+      </div>` : p && p.type === 'shoot' && !['schedule', 'jnotes', 'clients', 'assets'].includes(tab) ? `<div class="tagbar ${tab === 'shotlist' ? '' : 'spacer'}">${tab === 'shotlist' ? `<button class="tchip ${!CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>${sbOn.length ? `
+        ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}` : ''}<button class="tchip add sbadd" data-act="send-frames">${ICON.plus}Storyboard</button>` : tab === 'notes' ? '<span class="muted small">To-dos just for this day</span>' : ''}
       </div>` : tab === 'schedule' ? `<div class="tagbar spacer sched-tools">${listRef(job, `day|${s}|schedule`).length ? `<span class="grow">${SCHED_EDIT === job.id + '|' + s ? '<span class="sched-hint">Tap a block to select it</span>' : ''}</span><div class="ltools"><button class="ibtn ${SCHED_EDIT === job.id + '|' + s ? 'on' : ''}" data-act="sched-shuffle" aria-label="Move and resize blocks" title="Move and resize blocks">${ICON.edit}</button><button class="ibtn" data-act="sched-copy" aria-label="Copy to another day" title="Copy to another day">${ICON.copy}</button><button class="ibtn" data-act="sched-clear" aria-label="Clear day" title="Clear day">${ICON.trash}</button></div>` : `<span class="muted small">Tap the timeline to add a block · hold one to move it</span>`}</div>` : p ? `<div class="tagbar ${tab === 'deadline' ? 'off' : ''}">
         <button class="tchip ${!CUR.tag && !CUR.sb ? 'on' : ''}" data-act="tag" data-id="">All</button>
         ${dayTagList.map(t => `<button class="tchip ${CUR.tag === t.id ? 'on' : ''}" data-act="tag" data-id="${t.id}" data-tagid="${t.id}">${esc(t.name)}</button>`).join('')}
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
-        <button class="tchip add" data-act="tag-add">${ICON.plus}Tag</button>
+        <button class="tchip add only" data-act="tag-add" aria-label="Add a tag">${ICON.plus}</button>
         ${CUR.tag ? `<button class="tchip edit" data-act="tag-edit" aria-label="Edit tag">${ICON.edit}</button>` : ''}
       </div>` : ''}</div></div>
       </div>
       ${content}
-      ${tab === 'schedule' ? (listRef(job, `day|${s}|schedule`).length ? `<p class="lp-hint">Tap the timeline to add a block · hold one to move it</p>` : '') : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
+      ${tab === 'schedule' ? (listRef(job, `day|${s}|schedule`).length ? `<p class="lp-hint">Tap the timeline to add a block · hold one to move it</p>` : '') : tab === 'jnotes' ? '' : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
 
     ACT = {
       back: () => go(`/job/${job.id}`),
@@ -2567,10 +2597,12 @@ ${settingsRows()}
     ACT['crew-edit-old'] = el => folderItemSheet(job, el.dataset.kind, listRef(job, `ws|job|${el.dataset.kind}`).find(x => x.id === el.dataset.id));
     ACT.tag = el => { selTag[selKey] = el.dataset.id || null; sbSel[ckKey] = null; rerender(); };
     ACT.sbtag = el => { sbSel[ckKey] = sbSel[ckKey] === el.dataset.id && CUR.sb ? null : el.dataset.id; selTag[selKey] = null; dayTab[key] = 'shotlist'; rerender(); };
-    ACT['open-board'] = el => go(`/job/${job.id}/board/${el.dataset.id}`);
+    ACT['open-board'] = el => { const b = boardsOf(job).find(x => x.id === el.dataset.id); if (b) boardPopup(job, b); };
     ACT['send-frames'] = () => sendFramesSheet(job, s);
     if (p) bindTagDrag(job, p, s);
     ACT['tag-add'] = () => tagSheet(job, p, s, null);
+    ACT['ck-tag-add'] = () => folderTagSheet(job, 'gear', null);
+    ACT['team-tag-add'] = () => folderTagSheet(job, 'contacts', null);
     ACT['tag-edit'] = () => tagSheet(job, p, s, p.tags.find(t => t.id === CUR.tag));
   }
 
@@ -3601,11 +3633,16 @@ ${settingsRows()}
   }
 
   // read-only scene card: day row with Change day / Go to day, pencil to edit
-  function frameCard(job, b, f) {
+  // scene card: a pop-up over whatever you're on, so closing it keeps your place
+  function frameCard(job, b, f, onClose) {
     if (!f) return;
     const k = b.frames.indexOf(f) + 1, item = linkedItem(job, f);
     const tn = f.day && f.tag ? tagNameOn(job, f.day, f.tag) : '';
-    sheet(`<div class="card-h"><span class="frno" style="background:${b.color}">${k}</span><h2 class="sh-title">${esc(f.title || 'Untitled scene')}</h2><button class="icon-btn pv-edit" id="ed" aria-label="Edit scene">${ICON.edit}</button></div>
+    closeModal();
+    const m = document.createElement('div'); m.className = 'modal-root'; m.id = 'modal-root';
+    m.innerHTML = `<div class="modal-bg"></div><div class="modal fc-modal" role="dialog" aria-label="${esc(f.title || 'Scene')}">
+      <div class="modal-h fc-h"><span class="frno" style="background:${b.color}">${item && item.done ? ICON.check : k}</span><h2>${esc(f.title || 'Untitled scene')}</h2><button class="icon-btn" id="ed" aria-label="Edit scene">${ICON.edit}</button><button class="icon-btn" id="mx" aria-label="Close">${ICON.close}</button></div>
+      <div class="modal-b">
       ${f.loc ? `<p class="card-line">${ICON.pin}${esc(f.loc)}</p>` : ''}
       ${sceneTagPills(job, f) ? `<div class="fmeta sc-tags">${sceneTagPills(job, f)}</div>` : ''}
       <div class="sc-day">
@@ -3614,12 +3651,14 @@ ${settingsRows()}
         ${f.day ? `<button class="btn xs" id="go">Go to day</button>` : ''}
       </div>
       ${f.img ? `<img class="fcard-img" src="${f.img}" alt="">` : ''}
-      ${f.note ? noteCheckHtml(f) : ''}`, el => {
-      bindNoteCheck(el, f);
-      el.querySelector('#ed').onclick = () => frameSheet(job, b, f);
-      el.querySelector('#cal').onclick = () => frameDaySheet(job, b, f);
-      const g = el.querySelector('#go'); if (g) g.onclick = () => { dayTab.shoot = 'shotlist'; closeSheet(); go(`/job/${job.id}/day/${f.day}`); };
-    });
+      ${f.note ? noteCheckHtml(f) : ''}</div></div>`;
+    sheetRoot.after(m);
+    const close = () => { closeModal(); if (onClose) onClose(); };
+    m.querySelector('.modal-bg').onclick = close; m.querySelector('#mx').onclick = close;
+    bindNoteCheck(m, f);
+    m.querySelector('#ed').onclick = () => { closeModal(); frameSheet(job, b, f); };
+    m.querySelector('#cal').onclick = () => { closeModal(); frameDaySheet(job, b, f); };
+    const g = m.querySelector('#go'); if (g) g.onclick = () => { closeModal(); dayTab.shoot = 'shotlist'; closeSheet(); go(`/job/${job.id}/day/${f.day}`); };
   }
   function frameDaySheet(job, b, f, back) {
     const st = { day: f.day || '', tag: f.tag || null };
@@ -3628,7 +3667,7 @@ ${settingsRows()}
       framePicker(el.querySelector('#fp'), job, st);
       el.querySelector('#sv').onclick = () => {
         ensureShootDay(job, st.day); assignFrame(job, f, st.day, st.tag); save();
-        if (back) { closeSheet(); rerender(); } else { rerender(); frameCard(job, b, f); }
+        closeSheet(); rerender(); if (!back) frameCard(job, b, f);
       };
     });
   }
@@ -3855,8 +3894,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 55;
+  const APP_V = 56;
   const CHANGES = {
+    56: ['Scene cards now pop up over the page, so closing one keeps your place', 'Tap a storyboard pill to see its scenes in a pop-up card', 'Tap an item\'s name to open its card; tap the box only to tick it off', 'Every filter row starts on All, with a + to add a tag', 'Lightbulb tips on Notes and Stickies', 'Empty cards now say "Nothing here yet"'],
     55: ['Switching tabs now opens each tab from the top, so nothing hides under the tabs'],
     54: ['Tighter, even spacing around show less / show more'],
     53: ['Tap "show less" on the line under the tabs to fold them into one row you can swipe, and "show more" to open them again', 'The + next to the deadline and storyboard pills only adds those', 'New icons for To-do, Checklist and Notes'],

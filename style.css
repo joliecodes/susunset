@@ -1761,3 +1761,57 @@ html, body { overscroll-behavior: none; }
 .tstrip { height: 32px !important; margin-top: 2px !important; }
 .dock-line { height: 20px; margin-top: 2px; }
 .tstrip { margin-top: -4px !important; }
+/* Tool Strip: everything centred with room above and below */
+.tstrip { height: 40px !important; margin-top: 0 !important; margin-bottom: 4px !important; align-items: center !important; }
+.tstrip .ts-main, .tstrip .ts-main > .tagbar { align-items: center !important; }
+.tstrip .tagbar .tchip { height: 30px; display: inline-flex; align-items: center; margin: 0 !important; }
+.tstrip .ltools { display: flex; align-items: center; margin-top: 0 !important; }
+.tstrip .ltools .ibtn { width: 30px; height: 30px; display: grid; place-items: center; margin: 0; padding: 0; }
+.tstrip .ltools .ibtn svg { display: block; }
+.tstrip { height: 34px !important; margin-bottom: 2px !important; }
+.tstrip .tagbar .tchip { height: 28px; }
+.tstrip .ltools .ibtn { width: 28px; height: 28px; }
+.tstrip { height: 32px !important; }
+.tstrip .tagbar .tchip { height: 26px; }
+.tstrip .sched-tools .ltools { position: relative; top: -2px; }
+/* Tool Strip text nudge */
+.tstrip .tagbar > .muted.small { position: relative; top: -2px; }
+/* icon-only + chip */
+.tchip.add.only { width: 26px; padding: 0 !important; justify-content: center; flex: none; }
+.tchip.add.only svg { width: 13px; height: 13px; margin: 0; }
+.tchip.sbadd { flex: none; }
+/* Tips icon */
+.tips-b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: -4px 0 -4px 4px; padding: 0; border: 0; background: none; color: #B3A893; vertical-align: middle; cursor: pointer; }
+.tips-b svg { width: 15px; height: 15px; stroke-width: 1.7; }
+.stk-h { display: flex; align-items: center; }
+.stk-h .tips-b { margin: 0 0 0 2px; }
+.tips-title { display: flex; align-items: center; gap: 8px; }
+.tips-title svg { width: 20px; height: 20px; color: var(--accent); }
+.tips-l { margin: 6px 0 4px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: var(--ink); }
+/* prominent attach button on checklist */
+.btn.attach-big { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); margin: 0 16px 12px; height: 46px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 2px 8px rgba(224,122,95,.25); }
+.btn.attach-big svg { width: 18px; height: 18px; }
+/* checklist: dashed add button, + on section titles */
+.btn.attach-big { background: transparent !important; border: 1.5px dashed var(--line) !important; color: #55636B !important; box-shadow: none !important; font-weight: 700; }
+.btn.attach-big svg { width: 16px; height: 16px; }
+.h-add { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: -4px 0 -4px 6px; padding: 0; border: 1.5px dashed var(--line); border-radius: 50%; background: none; color: var(--muted); vertical-align: middle; }
+.h-add svg { width: 12px; height: 12px; }
+.item .txt.nm, .item .txt[data-act] { cursor: pointer; }
+/* storyboard pop card */
+.sb-modal { width: min(92vw, 380px); max-height: min(70vh, 560px); display: flex; flex-direction: column; background: var(--bg); border-radius: 18px; overflow: hidden; }
+.sb-modal .modal-h h2 { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-modal .modal-b { overflow-y: auto; padding: 0 12px 12px; }
+.sb-modal .frows { margin: 0; }
+.sb-modal { height: auto !important; background: #fff; }
+/* scene card pop-up */
+.fc-modal { height: auto !important; max-height: min(80vh, 640px); width: min(92vw, 400px); }
+.fc-h { display: flex; align-items: center; gap: 10px; }
+.fc-h h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-h .frno { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: #fff; font-weight: 700; font-size: 14px; }
+.fc-h .frno svg { width: 15px; height: 15px; }
+.fc-modal .modal-b { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.fc-modal .fcard-img { width: 100%; border-radius: 12px; display: block; }
+.fc-modal .card-line, .fc-modal .sc-day, .fc-modal .sc-tags { margin: 0; }
+.fc-modal .sc-day { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fc-modal .sc-day .grow { flex: 1 0 100%; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fc-modal .sc-day .btn.xs { flex: 1; }
