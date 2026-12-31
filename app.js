@@ -31,6 +31,8 @@
     up: sv('<path d="M12 19V5M6 11l6-6 6 6"/>'),
     chevUp: sv('<path d="M6 15l6-6 6 6"/>'),
     chevDown: sv('<path d="M6 9l6 6 6-6"/>'),
+    dockOpen: sv('<path d="M15 4h5v5M20 4l-6.5 6.5"/><path d="M9 20H4v-5M4 20l6.5-6.5"/>'),
+    dockShut: sv('<path d="M14 5v5h5M20 4l-6 6"/><path d="M10 19v-5H5M4 20l6-6"/>'),
     down: sv('<path d="M12 5v14M6 13l6 6 6-6"/>'),
     edit: sv('<path d="M4 20h4L19 9l-4-4L4 16v4z"/>'),
     link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
@@ -2330,6 +2332,8 @@ ${settingsRows()}
     const sbOn = p && p.type === 'shoot' && tab === 'shotlist' ? boardsOn(job, s) : [];
     const sbAll = boardsOn(job, s);
     const canAddTab = ['clients', 'crew', 'checklist', 'assets'].some(k => !tabs.some(t => t[0] === k));
+    const hasRow = !!dlAny || sbAll.length > 0;
+    const nTiles = tabs.filter(t => t[0] !== 'deadline').length + (canAddTab ? 1 : 0);
     CUR.sb = tab === 'shotlist' && sbSel[`${job.id}|${s}`] && sbOn.some(b => b.id === sbSel[`${job.id}|${s}`]) ? sbSel[`${job.id}|${s}`] : null;
     const selKey = p ? `${job.id}|${p.id}` : '';
     CUR.tag = !CUR.sb && p && selTag[selKey] && dayTagList.some(t => t.id === selTag[selKey]) ? selTag[selKey] : null;
@@ -2406,15 +2410,15 @@ ${settingsRows()}
     app.innerHTML = `
       ${jobBar(job, 'day')}
       ${pathBar(job, [])}
-      <div class="daysticky ${S.ui.dockMin ? 'dock-min' : ''}">
+      <div class="daysticky ${S.ui.dockMin && nTiles > 4 ? 'dock-min' : ''}">
       <div class="dayrow"><h3>${fmtDot(s)}</h3>
         ${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">${n}/${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}
         <span class="grow"></span>
         <button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button>
         <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
       </div>
-      ${dlAny || sbAll.length || !canAddTab ? `<div class="attrow">${dlAny ? `<div class="apill dl ${dlAny.done ? 'done' : ''} ${tab === 'deadline' ? 'on' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}"><button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button><span class="ap-l">${dlAny.done ? 'Submitted' : dlAny.label ? `${esc(dlAny.label)} due` : 'Deadline'}</span></div>` : ''}${sbAll.map(b => `<button class="apill sb" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}<span class="ap-l">${esc(b.name)}</span>${ICON.right}</button>`).join('')}${!canAddTab ? `<button class="apill add" data-act="tab-more" aria-label="Add a storyboard or deadline">${ICON.plus}</button>` : ''}</div>` : ''}
-<div class="tabgrid t4">${tabs.filter(([k]) => k !== 'deadline').map(([k, l]) => `<button class="tbtn tic ${k === tab ? 'on' : ''} ${k === 'schedule' && schedOffer ? 'offer' : ''}" data-act="tab" data-k="${k}" aria-label="${k === 'schedule' && schedOffer ? 'Add a schedule' : l}" title="${l}"><span class="tic-i">${ICON[TAB_IC[k]] || ICON.doc}</span>${tabOpen(k) ? `<span class="tic-b">${ICON.bang}</span>` : ''}</button>`).join('')}${canAddTab ? `<button class="tbtn tic add more" data-act="tab-more" aria-label="Add a tab"><span class="tic-i">${ICON.plus}</span></button>` : ''}</div><div class="sect-line"></div><div class="tstrip"><div class="ts-main">
+      ${hasRow || !canAddTab ? `<div class="attrow">${dlAny ? `<div class="apill dl ${dlAny.done ? 'done' : ''} ${tab === 'deadline' ? 'on' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}"><button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button><span class="ap-l">${dlAny.done ? 'Submitted' : dlAny.label ? `${esc(dlAny.label)} due` : 'Deadline'}</span></div>` : ''}${sbAll.map(b => `<button class="apill sb" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}<span class="ap-l">${esc(b.name)}</span>${ICON.right}</button>`).join('')}<button class="apill add" data-act="tab-more" data-scope="row" aria-label="Add a storyboard or deadline">${ICON.plus}</button></div>` : ''}
+<div class="tabgrid t4">${tabs.filter(([k]) => k !== 'deadline').map(([k, l]) => `<button class="tbtn tic ${k === tab ? 'on' : ''} ${k === 'schedule' && schedOffer ? 'offer' : ''}" data-act="tab" data-k="${k}" aria-label="${k === 'schedule' && schedOffer ? 'Add a schedule' : l}" title="${l}"><span class="tic-i">${ICON[TAB_IC[k]] || ICON.doc}</span>${tabOpen(k) ? `<span class="tic-b">${ICON.bang}</span>` : ''}</button>`).join('')}${canAddTab ? `<button class="tbtn tic add more" data-act="tab-more" aria-label="Add a tab"><span class="tic-i">${ICON.plus}</span></button>` : ''}</div>${nTiles > 4 ? `<button class="dock-line" data-act="dock-toggle" aria-label="${S.ui.dockMin ? 'Show all tabs' : 'Show one row of tabs'}"><span>${S.ui.dockMin ? ICON.chevDown : ICON.chevUp}${S.ui.dockMin ? 'show more' : 'show less'}</span></button>` : '<div class="sect-line"></div>'}<div class="tstrip"><div class="ts-main">
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
         ${CUR.ckNames.map(n => `<button class="tchip ${CUR.ckTag === n ? 'on' : ''}" data-act="cktag" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
@@ -2431,7 +2435,7 @@ ${settingsRows()}
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
         <button class="tchip add" data-act="tag-add">${ICON.plus}Tag</button>
         ${CUR.tag ? `<button class="tchip edit" data-act="tag-edit" aria-label="Edit tag">${ICON.edit}</button>` : ''}
-      </div>` : ''}</div><button class="dock-tg" data-act="dock-toggle" aria-label="${S.ui.dockMin ? 'Show all tabs' : 'Show one row of tabs'}">${S.ui.dockMin ? ICON.chevDown : ICON.chevUp}</button></div>
+      </div>` : ''}</div></div>
       </div>
       ${content}
       ${tab === 'schedule' ? (listRef(job, `day|${s}|schedule`).length ? `<p class="lp-hint">Tap the timeline to add a block · hold one to move it</p>` : '') : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
@@ -2468,15 +2472,18 @@ ${settingsRows()}
       ckTagSheet(job, s, k, it);
     };
     ACT['ck-days'] = (el, e) => { e.stopPropagation(); ckDaysSheet(job, s, listRef(job, `day|${s}|checklist`).find(x => x.id === el.dataset.id)); };
-    ACT['tab-more'] = () => {
+    ACT['tab-more'] = el => {
       const has = k => tabs.some(t => t[0] === k);
+      // the pill row's + offers only pills; once that row exists, the tile + offers only tabs
+      const scope = el && el.dataset.scope;
+      const pillsOk = scope === 'row' || !hasRow, tabsOk = scope !== 'row';
       const opts = [
-        !has('clients') && ['clients', ICON.users, 'Client notes', 'Notes for and from the client'],
-        ['storyboard', ICON.board, 'Storyboard', 'Send scenes from a storyboard to this day'],
-        !has('crew') && ['crew', ICON.person, 'Team', 'Contacts from the job folder'],
-        !has('checklist') && ['checklist', ICON.check, 'Checklist', 'Gear and assets from the job folder'],
-        !has('assets') && ['assets', ICON.link, 'Links', 'Moodboards, decks and other links'],
-        !dlAny && ['deadline', ICON.flag, 'Deadline', 'A draft or delivery due on this day'],
+        pillsOk && !dlAny && ['deadline', ICON.flag, 'Deadline', 'A draft or delivery due on this day'],
+        pillsOk && ['storyboard', ICON.board, 'Storyboard', 'Send scenes from a storyboard to this day'],
+        tabsOk && !has('checklist') && ['checklist', ICON.tCheck, 'Checklist', 'Gear and assets from the job folder'],
+        tabsOk && !has('assets') && ['assets', ICON.folder, 'Links', 'Moodboards, decks and other links'],
+        tabsOk && !has('crew') && ['crew', ICON.users, 'Team', 'Contacts from the job folder'],
+        tabsOk && !has('clients') && ['clients', ICON.tClient, 'Client notes', 'Notes for and from the client'],
       ].filter(Boolean);
       sheet(`<h2 class="sh-title">Add to this day</h2>${opts.map(([k, ic, l, d]) => `<button class="menu-item" data-x="${k}">${ic}<span class="grow">${l}<small class="mi-sub">${d}</small></span>${ICON.plus}</button>`).join('')}`, el => {
         el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => {
@@ -3848,8 +3855,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 52;
+  const APP_V = 53;
   const CHANGES = {
+    53: ['Tap "show less" on the line under the tabs to fold them into one row you can swipe, and "show more" to open them again', 'The + next to the deadline and storyboard pills only adds those', 'New icons for To-do, Checklist and Notes'],
     52: ['New chevron at the right of the tool row folds the tabs into one row you can swipe sideways', 'The tool row under the tabs is the same height on every tab'],
     51: ['Schedule blocks now slide under the pinned top of the day page', 'The pinned top is shorter, with no fade at its edge'],
     50: ['Day pages have a new compact tab bar: icon tiles, 4 per row', 'Date, phase and arrows sit on one line', 'Deadline and storyboard pills sit above the tabs, deadline first', 'The top of the day page stays locked while you scroll', 'The Tabs button is gone, since the tabs never scroll away'],

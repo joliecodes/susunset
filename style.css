@@ -1747,3 +1747,13 @@ html, body { overscroll-behavior: none; }
 .daysticky.dock-min .tabgrid.t4::-webkit-scrollbar { display: none; }
 .daysticky.dock-min .tabgrid.t4 > .tbtn { flex: 0 0 calc((100% - 21px) / 4.35); scroll-snap-align: start; }
 .tstrip { margin: 0 16px; } .dock-tg { margin-right: -2px; }
+.dock-tg svg { stroke-width: 1.7; }
+/* Dock line with show less / show more */
+.dock-line { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 0 16px; padding: 0; height: 22px; border: 0; background: none; color: #B3A893; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .02em; cursor: pointer; }
+.dock-line::before, .dock-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.dock-line span { display: inline-flex; align-items: center; gap: 4px; line-height: 1; }
+.dock-line svg { width: 13px; height: 13px; stroke-width: 1.8; display: block; }
+.daysticky .tabgrid.t4 { margin-bottom: 4px !important; }
+.daysticky .sect-line { margin: 7px 16px 0 !important; }
+.tstrip { margin: 0 16px !important; }
+.tstrip .ltools { margin-right: -6px; }
