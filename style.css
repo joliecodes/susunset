@@ -1731,3 +1731,19 @@ html, body { overscroll-behavior: none; }
 .daysticky .tagbar.spacer:empty { display: none; }
 .daysticky .sched-tools .ibtn { width: 30px; height: 30px; }
 .daysticky::after, .daysticky.stuck::after { display: none !important; }
+/* ===== Tool Strip: same height on every tab, Dock toggle pinned right ===== */
+.tstrip { display: flex; align-items: center; gap: 6px; height: 40px; margin: 0 8px 0 16px; }
+.tstrip .ts-main { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; overflow: hidden; }
+.tstrip .ts-main > .tagbar, #app[data-page=day] .daysticky .tstrip .tagbar { flex: 1; min-width: 0; height: 100%; margin: 0 !important; padding: 0 !important; display: flex; align-items: center; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; gap: 6px; }
+.tstrip .tagbar::-webkit-scrollbar { display: none; }
+.tstrip .tagbar .tchip { flex: none; }
+.tstrip .tagbar .muted.small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tstrip .sched-tools .grow { flex: 1; }
+.dock-tg { flex: none; width: 30px; height: 30px; border: 0; border-radius: 9px; background: var(--soft); color: var(--muted); display: grid; place-items: center; padding: 0; }
+.dock-tg svg { width: 16px; height: 16px; }
+.daysticky .tstrip .ltools { display: flex; gap: 2px; }
+/* collapsed Dock: one row of tabs, swipe sideways for the rest */
+.daysticky.dock-min .tabgrid.t4 { display: flex !important; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin-left: 0 !important; margin-right: 0 !important; padding: 0 16px; scroll-padding: 0 16px; }
+.daysticky.dock-min .tabgrid.t4::-webkit-scrollbar { display: none; }
+.daysticky.dock-min .tabgrid.t4 > .tbtn { flex: 0 0 calc((100% - 21px) / 4.35); scroll-snap-align: start; }
+.tstrip { margin: 0 16px; } .dock-tg { margin-right: -2px; }

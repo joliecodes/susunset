@@ -29,6 +29,8 @@
     copy: sv('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>'),
     trash: sv('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
     up: sv('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+    chevUp: sv('<path d="M6 15l6-6 6 6"/>'),
+    chevDown: sv('<path d="M6 9l6 6 6-6"/>'),
     down: sv('<path d="M12 5v14M6 13l6 6 6-6"/>'),
     edit: sv('<path d="M4 20h4L19 9l-4-4L4 16v4z"/>'),
     link: sv('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
@@ -489,6 +491,8 @@
     });
     const jb = app.querySelector('.jobbar'), pb = app.querySelector('.pathbar');
     if (jb && pb) pb.style.top = jb.getBoundingClientRect().height + 'px';
+    const dg = app.querySelector('.daysticky.dock-min .tabgrid');
+    if (dg) { const on = dg.querySelector('.tbtn.on'); if (on && on.offsetLeft + on.offsetWidth > dg.clientWidth) dg.scrollLeft = on.offsetLeft - 16; }
     const ds = app.querySelector('.daysticky');
     if (ds && jb) {
       const top = jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0); // pins exactly where it sits, so nothing shifts on scroll
@@ -2402,7 +2406,7 @@ ${settingsRows()}
     app.innerHTML = `
       ${jobBar(job, 'day')}
       ${pathBar(job, [])}
-      <div class="daysticky">
+      <div class="daysticky ${S.ui.dockMin ? 'dock-min' : ''}">
       <div class="dayrow"><h3>${fmtDot(s)}</h3>
         ${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">${n}/${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}
         <span class="grow"></span>
@@ -2410,7 +2414,7 @@ ${settingsRows()}
         <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
       </div>
       ${dlAny || sbAll.length || !canAddTab ? `<div class="attrow">${dlAny ? `<div class="apill dl ${dlAny.done ? 'done' : ''} ${tab === 'deadline' ? 'on' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}"><button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button><span class="ap-l">${dlAny.done ? 'Submitted' : dlAny.label ? `${esc(dlAny.label)} due` : 'Deadline'}</span></div>` : ''}${sbAll.map(b => `<button class="apill sb" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}<span class="ap-l">${esc(b.name)}</span>${ICON.right}</button>`).join('')}${!canAddTab ? `<button class="apill add" data-act="tab-more" aria-label="Add a storyboard or deadline">${ICON.plus}</button>` : ''}</div>` : ''}
-<div class="tabgrid t4">${tabs.filter(([k]) => k !== 'deadline').map(([k, l]) => `<button class="tbtn tic ${k === tab ? 'on' : ''} ${k === 'schedule' && schedOffer ? 'offer' : ''}" data-act="tab" data-k="${k}" aria-label="${k === 'schedule' && schedOffer ? 'Add a schedule' : l}" title="${l}"><span class="tic-i">${ICON[TAB_IC[k]] || ICON.doc}</span>${tabOpen(k) ? `<span class="tic-b">${ICON.bang}</span>` : ''}</button>`).join('')}${canAddTab ? `<button class="tbtn tic add more" data-act="tab-more" aria-label="Add a tab"><span class="tic-i">${ICON.plus}</span></button>` : ''}</div><div class="sect-line"></div>
+<div class="tabgrid t4">${tabs.filter(([k]) => k !== 'deadline').map(([k, l]) => `<button class="tbtn tic ${k === tab ? 'on' : ''} ${k === 'schedule' && schedOffer ? 'offer' : ''}" data-act="tab" data-k="${k}" aria-label="${k === 'schedule' && schedOffer ? 'Add a schedule' : l}" title="${l}"><span class="tic-i">${ICON[TAB_IC[k]] || ICON.doc}</span>${tabOpen(k) ? `<span class="tic-b">${ICON.bang}</span>` : ''}</button>`).join('')}${canAddTab ? `<button class="tbtn tic add more" data-act="tab-more" aria-label="Add a tab"><span class="tic-i">${ICON.plus}</span></button>` : ''}</div><div class="sect-line"></div><div class="tstrip"><div class="ts-main">
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
         ${CUR.ckNames.map(n => `<button class="tchip ${CUR.ckTag === n ? 'on' : ''}" data-act="cktag" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
@@ -2427,13 +2431,14 @@ ${settingsRows()}
         ${sbOn.map(b => `<button class="tchip sbt ${CUR.sb === b.id ? 'on' : ''}" data-act="sbtag" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}${esc(b.name)}</button>`).join('')}
         <button class="tchip add" data-act="tag-add">${ICON.plus}Tag</button>
         ${CUR.tag ? `<button class="tchip edit" data-act="tag-edit" aria-label="Edit tag">${ICON.edit}</button>` : ''}
-      </div>` : ''}
+      </div>` : ''}</div><button class="dock-tg" data-act="dock-toggle" aria-label="${S.ui.dockMin ? 'Show all tabs' : 'Show one row of tabs'}">${S.ui.dockMin ? ICON.chevDown : ICON.chevUp}</button></div>
       </div>
       ${content}
       ${tab === 'schedule' ? (listRef(job, `day|${s}|schedule`).length ? `<p class="lp-hint">Tap the timeline to add a block · hold one to move it</p>` : '') : `<p class="lp-hint">${tab === 'assets' ? 'Tap a card to open · long-press to edit' : tab === 'crew' ? 'Tap to view · × to remove' : 'Tap to strike out · long-press to edit'}</p>`}`;
 
     ACT = {
       back: () => go(`/job/${job.id}`),
+      'dock-toggle': () => { S.ui.dockMin = !S.ui.dockMin; save(); rerender(); },
       prevday: () => prevD && go(`/job/${job.id}/day/${prevD}`),
       nextday: () => nextD && go(`/job/${job.id}/day/${nextD}`),
       tab: el => { dayTab[key] = el.dataset.k; if (el.dataset.k === 'schedule') schedScroll = true; rerender(); },
@@ -3843,8 +3848,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 51;
+  const APP_V = 52;
   const CHANGES = {
+    52: ['New chevron at the right of the tool row folds the tabs into one row you can swipe sideways', 'The tool row under the tabs is the same height on every tab'],
     51: ['Schedule blocks now slide under the pinned top of the day page', 'The pinned top is shorter, with no fade at its edge'],
     50: ['Day pages have a new compact tab bar: icon tiles, 4 per row', 'Date, phase and arrows sit on one line', 'Deadline and storyboard pills sit above the tabs, deadline first', 'The top of the day page stays locked while you scroll', 'The Tabs button is gone, since the tabs never scroll away'],
     49: ['Every time block uses the same title and time size', 'Shot counts now show as a small badge on the block icon'],
