@@ -1722,3 +1722,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 /* no pull-down bounce: the pinned header never moves */
 html, body { overscroll-behavior: none; }
 #vp { overscroll-behavior: none; }
+/* the pinned day header always sits above timeline blocks */
+.daysticky { z-index: 20 !important; }
+.tl { z-index: 0; isolation: isolate; }
+/* trimmed pinned bar */
+.daysticky .tabgrid.t4 { margin-bottom: 8px !important; }
+.daysticky .tagbar, #app[data-page=day] .daysticky .tagbar { margin-top: 4px !important; margin-bottom: 0 !important; padding-bottom: 4px !important; min-height: 0; }
+.daysticky .tagbar.spacer:empty { display: none; }
+.daysticky .sched-tools .ibtn { width: 30px; height: 30px; }
+.daysticky::after, .daysticky.stuck::after { display: none !important; }

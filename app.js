@@ -3843,8 +3843,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 50;
+  const APP_V = 51;
   const CHANGES = {
+    51: ['Schedule blocks now slide under the pinned top of the day page', 'The pinned top is shorter, with no fade at its edge'],
     50: ['Day pages have a new compact tab bar: icon tiles, 4 per row', 'Date, phase and arrows sit on one line', 'Deadline and storyboard pills sit above the tabs, deadline first', 'The top of the day page stays locked while you scroll', 'The Tabs button is gone, since the tabs never scroll away'],
     49: ['Every time block uses the same title and time size', 'Shot counts now show as a small badge on the block icon'],
     48: ['Schedule now looks like the trip planner: icon on the left of each block, times like 1 pm', 'Blocks of 30 min or less sit on one centred line; longer blocks keep text at the top', 'Overlapping blocks only step in when they start 30 min or more into another', 'Blocks show just the title, time and shot count'],
