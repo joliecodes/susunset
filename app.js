@@ -2066,7 +2066,6 @@ ${settingsRows()}
           ].filter(Boolean).join('<span class="bsep">•</span>');
           return bits && b.start ? '<span class="bsep">•</span>' + bits : bits;
         })()}</div>` : ''}
-        ${b.note ? `<div class="bn">${esc(b.note)}</div>` : ''}
         ${b.link ? `<a href="${esc(b.link)}" target="_blank" rel="noopener">${ICON.pin}${esc(domainOf(b.link))}</a>` : ''}`;
     const blocks = timed.map(x => {
       const top = (x.s - from * 60) / 60 * HOUR_PX;
@@ -3560,8 +3559,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 33;
+  const APP_V = 34;
   const CHANGES = {
+    34: ['Schedule blocks no longer show notes on the timeline. Tap a block to see them'],
     33: ['Hold and drag to reorder shots in a schedule block',
       'Tap a note in a scene or schedule block preview to cross it out'],
     32: ['The scene editor shows "Not saved" when you change something. Tap it to save',
