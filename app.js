@@ -64,6 +64,12 @@
     mail: sv('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),
     checkSm: '<svg class="fl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>',
     info: sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r="0.6" fill="currentColor"/>'),
+    tSched: sv('<rect x="3" y="5" width="15" height="14" rx="2.5"/><path d="M3 9.5h15M7.5 3v4M13.5 3v4"/><circle cx="17" cy="16.5" r="4.5" fill="#fff"/><path d="M17 14.5v2l1.4 1"/>'),
+    tTodo: sv('<path d="M9 6H5.5A1.5 1.5 0 0 0 4 7.5v12A1.5 1.5 0 0 0 5.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11"/><path d="M8 13h6M8 16.5h4"/><circle cx="16.5" cy="5.5" r="3" fill="currentColor"/><path d="M14.4 7.6L11.5 10.5"/>'),
+    tShots: sv('<path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 10l-.6-3.4a1 1 0 0 1 .8-1.1l13.8-2.4a1 1 0 0 1 1.1.8L19.6 7"/><path d="M8 5.6l2.2 3.4M12.8 4.8L15 8.2"/>'),
+    tCheck: sv('<rect x="3" y="4" width="7" height="7" rx="1.6"/><path d="M4.8 7.6l1.4 1.4 2.4-2.6"/><rect x="3" y="13" width="7" height="7" rx="1.6"/><path d="M4.8 16.6l1.4 1.4 2.4-2.6"/><path d="M13 7.5h8M13 16.5h8"/>'),
+    tClient: sv('<circle cx="12" cy="7" r="3.4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/><path d="M10.6 13.3h2.8l-.6 1.3 1 4.4L12 20.6 10.2 19l1-4.4z" fill="currentColor"/>'),
+    tNotes: sv('<path d="M10 21H4V3h8l4 4v1.5"/><path d="M12 3v4h4M7 11h4.5M7 15h2"/><path d="M19.6 9.4l2.6 2.6-9 9H10.6v-2.6z"/><path d="M17.6 11.4l2.6 2.6"/>'),
     clock: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
     notepad: sv('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h7M9 15h7M9 19h4"/>'),
     person: sv('<circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/>'),
@@ -485,7 +491,7 @@
     if (jb && pb) pb.style.top = jb.getBoundingClientRect().height + 'px';
     const ds = app.querySelector('.daysticky');
     if (ds && jb) {
-      const top = jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0) - 2; // tucks the section line under the path bar when pinned
+      const top = jb.getBoundingClientRect().height + (pb ? pb.getBoundingClientRect().height : 0); // pins exactly where it sits, so nothing shifts on scroll
       ds.style.top = top + 'px';
       // the soft fade under the pinned bar only shows once it's actually pinned
       const tgt = document.getElementById('vp') || window;
@@ -1540,7 +1546,7 @@ ${settingsRows()}
     const btn = document.getElementById('totop'), grid = app.querySelector('.tabgrid');
     if (!btn) return;
     const ed = app.dataset.page === 'day' && !!SCHED_EDIT;
-    const show = ed || (app.dataset.page === 'day' && grid && grid.getBoundingClientRect().bottom < (scroller() ? scroller().getBoundingClientRect().top : 0) + 60);
+    const show = ed; // the tab tiles stay pinned at the top, so only shuffle mode's Done needs this
     if (btn.dataset.mode !== (ed ? 'done' : 'tabs')) {
       btn.dataset.mode = ed ? 'done' : 'tabs';
       btn.innerHTML = ed ? `${ICON.check}Done` : `${ICON.up}Tabs`;
@@ -2288,6 +2294,7 @@ ${settingsRows()}
   let SCROLL_SET = null;
   let schedJumped = null;
   let SCHED_EDIT = null, SCHED_SEL = null; // `${jobId}|${day}` while the schedule's shuffle mode is on
+  const TAB_IC = { schedule: 'tSched', notes: 'tTodo', shotlist: 'tShots', checklist: 'tCheck', clients: 'tClient', assets: 'folder', crew: 'users', jnotes: 'tNotes', deadline: 'flag' };
   function renderDay(job, s) {
     const p = phaseAt(job, s);
     CUR.phase = p;
@@ -2304,9 +2311,9 @@ ${settingsRows()}
     const dlAny = deadlineAt(job, s);
     const extras = [];
     if (!isShoot && (xt.includes('checklist') || onDay(job, 'gear', s).length || onDay(job, 'assets', s).length)) extras.push(['checklist', 'Checklist']);
-    if (xt.includes('clients') || listRef(job, xbase + 'forClient').length || listRef(job, xbase + 'fromClient').length) extras.push(['clients', 'Client notes']);
     if (xt.includes('assets') || listRef(job, xbase + 'assets').length) extras.push(['assets', 'Links']);
     if (xt.includes('crew') || onDay(job, 'contacts', s).length) extras.push(['crew', 'Team']);
+    if (xt.includes('clients') || listRef(job, xbase + 'forClient').length || listRef(job, xbase + 'fromClient').length) extras.push(['clients', 'Client notes']);
     if (dl) extras.push(['deadline', 'Deadline']);
     const tabs = [['schedule', 'Schedule'], ['notes', 'To-do'], ...(isShoot ? [['shotlist', 'Shotlist'], ['checklist', 'Checklist']] : []), ...extras, ['jnotes', 'Notes']];
     let tab = dayTab[key];
@@ -2318,6 +2325,7 @@ ${settingsRows()}
     const dayTagList = p ? tagsOn(job, s, p) : [];
     const sbOn = p && p.type === 'shoot' && tab === 'shotlist' ? boardsOn(job, s) : [];
     const sbAll = boardsOn(job, s);
+    const canAddTab = ['clients', 'crew', 'checklist', 'assets'].some(k => !tabs.some(t => t[0] === k));
     CUR.sb = tab === 'shotlist' && sbSel[`${job.id}|${s}`] && sbOn.some(b => b.id === sbSel[`${job.id}|${s}`]) ? sbSel[`${job.id}|${s}`] : null;
     const selKey = p ? `${job.id}|${p.id}` : '';
     CUR.tag = !CUR.sb && p && selTag[selKey] && dayTagList.some(t => t.id === selTag[selKey]) ? selTag[selKey] : null;
@@ -2394,18 +2402,15 @@ ${settingsRows()}
     app.innerHTML = `
       ${jobBar(job, 'day')}
       ${pathBar(job, [])}
-      <div class="subbar crumbed"><h3>${fmtDot(s)}</h3>
+      <div class="daysticky">
+      <div class="dayrow"><h3>${fmtDot(s)}</h3>
+        ${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">${n}/${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}
+        <span class="grow"></span>
         <button class="icon-btn" data-act="prevday" ${prevD ? '' : 'disabled'} aria-label="Previous day">${ICON.left}</button>
         <button class="icon-btn" data-act="nextday" ${nextD ? '' : 'disabled'} aria-label="Next day">${ICON.right}</button>
       </div>
-      <div class="day-chip pv-head">${p ? `<span class="pill phase-pill" style="background:${c};color:${textOn(c)}">${T.short}</span>${total > 1 ? `<span class="pv-dayn">Day ${n} of ${total}</span>` : ''}<button class="icon-btn pv-edit" data-act="edit-phase" aria-label="Edit phase">${ICON.edit}</button>` : `<span class="pill" style="${swatchStyle(job, 'misc')}">No phase</span>`}</div>
-      <div class="tabgrid">${tabs.map(([k, l]) => k === 'schedule' && schedOffer
-        ? `<button class="tbtn add ${tab === 'schedule' ? 'on' : ''}" data-act="tab" data-k="schedule">${ICON.plus}Schedule</button>`
-        : `<button class="tbtn ${k === tab ? 'on' : ''}" data-act="tab" data-k="${k}"><span class="tl-lbl">${l}</span>${tabOpen(k) ? `<span class="tb-end">${ICON.bang}</span>` : ''}</button>`).join('')}${sbAll.map(b => `<button class="tbtn sbtn" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}"><span class="tl-lbl">${esc(b.name)}</span><span class="tb-end">${ICON.board}</span></button>`).join('')}<button class="tbtn add more" data-act="tab-more" aria-label="Add a tab">${ICON.plus}</button></div>
-      ${dlAny ? `<div class="dl-banner day ${dlAny.done ? 'done' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}">
-        <button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button>
-        <span class="grow">${dlAny.done ? 'Submitted' : 'Deadline'}${dlAny.label ? ` · ${esc(dlAny.label)}` : ''}</span>${dl ? ICON.right : ''}</div>` : ''}
-      <div class="daysticky"><div class="sect-line"></div>
+      ${dlAny || sbAll.length || !canAddTab ? `<div class="attrow">${dlAny ? `<div class="apill dl ${dlAny.done ? 'done' : ''} ${tab === 'deadline' ? 'on' : ''}" ${dl ? 'data-act="tab" data-k="deadline"' : ''} style="--dc:${dlAny.done ? dlLight(job) : colorOf(job, 'deadline')}"><button class="dl-check" data-act="dl-done" aria-label="${dlAny.done ? 'Mark as not submitted' : 'Mark as submitted'}">${dlAny.done ? ICON.check : ''}</button><span class="ap-l">${dlAny.done ? 'Submitted' : dlAny.label ? `${esc(dlAny.label)} due` : 'Deadline'}</span></div>` : ''}${sbAll.map(b => `<button class="apill sb" data-act="open-board" data-id="${b.id}" style="--sc:${b.color}">${ICON.board}<span class="ap-l">${esc(b.name)}</span>${ICON.right}</button>`).join('')}${!canAddTab ? `<button class="apill add" data-act="tab-more" aria-label="Add a storyboard or deadline">${ICON.plus}</button>` : ''}</div>` : ''}
+<div class="tabgrid t4">${tabs.filter(([k]) => k !== 'deadline').map(([k, l]) => `<button class="tbtn tic ${k === tab ? 'on' : ''} ${k === 'schedule' && schedOffer ? 'offer' : ''}" data-act="tab" data-k="${k}" aria-label="${k === 'schedule' && schedOffer ? 'Add a schedule' : l}" title="${l}"><span class="tic-i">${ICON[TAB_IC[k]] || ICON.doc}</span>${tabOpen(k) ? `<span class="tic-b">${ICON.bang}</span>` : ''}</button>`).join('')}${canAddTab ? `<button class="tbtn tic add more" data-act="tab-more" aria-label="Add a tab"><span class="tic-i">${ICON.plus}</span></button>` : ''}</div><div class="sect-line"></div>
       ${p && tab === 'checklist' ? `<div class="tagbar">
         <button class="tchip ${!CUR.ckTag ? 'on' : ''}" data-act="cktag" data-n="">All</button>
         ${CUR.ckNames.map(n => `<button class="tchip ${CUR.ckTag === n ? 'on' : ''}" data-act="cktag" data-n="${esc(n)}">${esc(n)}</button>`).join('')}
@@ -3838,8 +3843,9 @@ ${settingsRows()}
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 49;
+  const APP_V = 50;
   const CHANGES = {
+    50: ['Day pages have a new compact tab bar: icon tiles, 4 per row', 'Date, phase and arrows sit on one line', 'Deadline and storyboard pills sit above the tabs, deadline first', 'The top of the day page stays locked while you scroll', 'The Tabs button is gone, since the tabs never scroll away'],
     49: ['Every time block uses the same title and time size', 'Shot counts now show as a small badge on the block icon'],
     48: ['Schedule now looks like the trip planner: icon on the left of each block, times like 1 pm', 'Blocks of 30 min or less sit on one centred line; longer blocks keep text at the top', 'Overlapping blocks only step in when they start 30 min or more into another', 'Blocks show just the title, time and shot count'],
     47: ['Taller hours on the schedule, with half-hour guide lines, so blocks have more room',
