@@ -375,12 +375,15 @@
   const noteLines = v => (v || '').split('\n').map(l => l.replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
   const noteHtml = v => { const l = noteLines(v); return l.length ? `<ul class="nlist ro">${l.map(x => `<li><span class="nb"></span><span class="grow">${esc(x)}</span></li>`).join('')}</ul>` : ''; };
   // notes in a preview drawer you can tap to cross out; done lines are kept by their text on obj.noteDone
-  const noteCheckHtml = (obj) => { const l = noteLines(obj.note || ''), d = obj.noteDone || [];
-    return l.length ? `<ul class="nlist ro ncheck">${l.map((x, i) => `<li class="${d.includes(x) ? 'done' : ''}" data-ln="${i}"><span class="nb"></span><span class="grow">${esc(x)}</span></li>`).join('')}</ul>` : ''; };
-  function bindNoteCheck(el, obj) {
+  // link(text) → the to-do a note line came from, if any: hollow bullet, ticks the to-do too
+  const noteCheckHtml = (obj, link) => { const l = noteLines(obj.note || ''), d = obj.noteDone || [];
+    return l.length ? `<ul class="nlist ro ncheck">${l.map((x, i) => { const t = link && link(x); return `<li class="${(t ? t.done : d.includes(x)) ? 'done' : ''} ${t ? 'td' : ''}" data-ln="${i}"><span class="nb"></span><span class="grow">${esc(x)}</span></li>`; }).join('')}</ul>` : ''; };
+  function bindNoteCheck(el, obj, link) {
     const ul = el.querySelector('.ncheck'); if (!ul) return;
     ul.querySelectorAll('[data-ln]').forEach(li => li.onclick = () => {
       const x = noteLines(obj.note || '')[+li.dataset.ln]; if (x == null) return;
+      const t = link && link(x);
+      if (t) { t.done = !t.done; save(); li.classList.toggle('done', t.done); return; }
       const d = new Set(obj.noteDone || []); d.has(x) ? d.delete(x) : d.add(x);
       obj.noteDone = [...d].filter(y => noteLines(obj.note || '').includes(y)); save();
       li.classList.toggle('done', d.has(x));
@@ -396,7 +399,8 @@
     const sync = () => { w.style.display = ta.style.display === 'none' ? 'none' : ''; };
     const paint = () => {
       const lines = noteLines(ta.value);
-      w.innerHTML = `${lines.length ? `<ul class="nlist">${lines.map((x, i) => `<li data-i="${i}"><span class="nb"></span><span class="grow" data-ed="${i}">${esc(x)}</span><button type="button" class="ibtn" data-rm="${i}" aria-label="Remove">${ICON.close}</button></li>`).join('')}</ul>` : ''}
+      const linked = (() => { try { return JSON.parse(ta.dataset.links || '[]'); } catch (e) { return []; } })();
+      w.innerHTML = `${lines.length ? `<ul class="nlist">${lines.map((x, i) => `<li data-i="${i}" class="${linked.includes(x.trim().toLowerCase()) ? 'td' : ''}"><span class="nb"></span><span class="grow" data-ed="${i}">${esc(x)}</span><button type="button" class="ibtn" data-rm="${i}" aria-label="Remove">${ICON.close}</button></li>`).join('')}</ul>` : ''}
         <div class="add-row nadd"><input placeholder="${esc(ta.placeholder && ta.placeholder !== 'Optional' ? ta.placeholder : 'Add a note')}" enterkeyhint="done"><button type="button" aria-label="Add note">${ICON.plus}</button></div>`;
       const inp = w.querySelector('input');
       const add = () => { const v = inp.value.trim(); if (!v) return; ta.value = [...noteLines(ta.value), v].join('\n'); paint(); w.querySelector('input').focus(); };
@@ -2848,6 +2852,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
   function schedCard(job, s, id) {
     const b = listRef(job, `day|${s}|schedule`).find(x => x.id === id);
     if (!b) return;
+    const todoLink = x => { const tid = (b.todoRefs || {})[x.trim().toLowerCase()]; return tid ? listRef(job, `day|${s}|todo`).find(t => t.id === tid) : null; };
     b.items ||= [];
     const castOn = () => onDay(job, 'contacts', s).filter(c => isCast(c) || isExtra(c));
     const all = () => [
@@ -2881,7 +2886,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
         return fr.length ? `<label class="f">Shots${fr.length > 1 ? ' <span class="opt">· hold to reorder</span>' : ''}</label><div class="pcol dragsort" id="bshots">${fr.map(([bd, f]) => { if (!bd) return `<div class="pk shrow ${f.done ? 'done' : ''}" data-sid="${f.id}"><button class="shtick ${f.done ? 'on' : ''}" data-xtick="${f.id}" aria-label="Mark as shot">${f.done ? ICON.check : ''}</button><span class="grow shname"><span class="nm1"><i class="dot" style="background:var(--line)"></i>${esc(f.text)}</span></span></div>`;
           const li = linkedItem(job, f); return `<div class="pk shrow ${li && li.done ? 'done' : ''}" data-sid="${f.id}"><button class="shtick ${li && li.done ? 'on' : ''}" data-tick="${f.id}" aria-label="Mark as shot">${li && li.done ? ICON.check : ''}</button><button class="grow shname" data-shot="${f.id}"><span class="nm1"><i class="dot" style="background:${bd.color}"></i>${bd.frames.indexOf(f) + 1} · ${esc(f.title || 'Untitled scene')}</span>${f.loc ? `<span class="catp">${esc(f.loc)}</span>` : ''}</span>${f.img ? `<img class="fimg-xs" src="${f.img}" alt="">` : ICON.right}</button></div>`; }).join('')}</div>` : '';
       })()}
-      ${b.note ? noteCheckHtml(b) : ''}
+      ${b.note ? noteCheckHtml(b, todoLink) : ''}
       <div id="vw"><button type="button" class="fold" id="hrf">${ICON.right}<span>Have ready <span class="opt">${b.items.length ? `· ${b.items.length}` : ''}</span></span></button><div id="hrb" style="display:none"><div id="att">${view()}</div>
         <button class="btn block" id="add">${ICON.plus}Item / Cast</button></div></div>
       <div id="pk" style="display:none"><label class="f">Add to this block</label><div id="pick">${pick()}</div>
@@ -2901,7 +2906,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
       el.querySelector('#add').onclick = () => { el.querySelector('#vw').style.display = 'none'; el.querySelector('#pk').style.display = ''; };
       el.querySelector('#done').onclick = () => { el.querySelector('#pk').style.display = 'none'; el.querySelector('#vw').style.display = ''; };
       el.querySelector('#ed').onclick = () => schedSheet(`day|${s}|schedule`, b.id);
-      bindNoteCheck(el, b);
+      bindNoteCheck(el, b, todoLink);
       // sticky button: opens the block's stickies, or the picker when none are added yet
       const pickStk = () => stickyPicker(stPath, b.stickies, sel => {
         b.stickies = sel; save();
@@ -3177,6 +3182,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
     const defKind = isShootDay(CUR.job, s) ? 'shoot' : 'other';
     let filt = '';
     const hasNote = !!(item && item.note);
+    const todoRefs = { ...((item && item.todoRefs) || {}) };
     const shotList = () => {
       const pills = dayLocs.length ? `<div class="chips shf">${['', ...dayLocs].map(l => `<button type="button" class="chip sm ${filt === l ? 'on' : ''}" data-fl="${esc(l)}">${l ? `${ICON.pin}${esc(l)}` : 'All'}</button>`).join('')}</div>` : '';
       const groups = bOn.map(b => {
@@ -3300,6 +3306,8 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
       };
       // pull lines in from the day's to-do list
       { const fb = el.querySelector('#ftd'), fl = el.querySelector('#ftdl'), nt = el.querySelector('#nt');
+        const setLinks = () => { nt.dataset.links = JSON.stringify(Object.keys(todoRefs)); };
+        setLinks();
         if (fb) {
           const lines = () => nt.value.split('\n').map(x => x.replace(/^[-•]\s*/, '').trim().toLowerCase());
           const paintTd = () => {
@@ -3308,8 +3316,9 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
             fl.querySelectorAll('[data-td]').forEach(b => b.onclick = () => {
               const t = listRef(job, `day|${s}|todo`).find(x => x.id === b.dataset.td); if (!t) return;
               const key = t.text.trim().toLowerCase();
-              if (lines().includes(key)) nt.value = nt.value.split('\n').filter(x => x.replace(/^[-•]\s*/, '').trim().toLowerCase() !== key).join('\n');
-              else nt.value = (nt.value.trim() ? nt.value.replace(/\s+$/, '') + '\n' : '') + t.text.trim();
+              if (lines().includes(key)) { nt.value = nt.value.split('\n').filter(x => x.replace(/^[-•]\s*/, '').trim().toLowerCase() !== key).join('\n'); delete todoRefs[key]; }
+              else { nt.value = (nt.value.trim() ? nt.value.replace(/\s+$/, '') + '\n' : '') + t.text.trim(); todoRefs[key] = t.id; }
+              setLinks();
               nt.dispatchEvent(new Event('input', { bubbles: true })); paintTd();
             });
           };
@@ -3333,6 +3342,7 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
           shots, kind,
         };
         job.kindRecent = [kind, ...(job.kindRecent || []).filter(k => k !== kind)].slice(0, 6);
+        { const have = noteLines(data.note).map(x => x.trim().toLowerCase()); data.todoRefs = Object.fromEntries(Object.entries(todoRefs).filter(([k]) => have.includes(k))); }
         if (!data.title && !data.note && !shots.length) { el.querySelector('#tt').focus(); return; }
         if (data.start && data.end) {
           const m = t => { const [h, mm] = t.split(':').map(Number); return h * 60 + mm; };
@@ -3955,8 +3965,9 @@ const tipsBtn = tips => `<button class="tips-b" data-act="tips" data-tips="${esc
   route();
   /* ---------- Updates ----------
      APP_V must match the number in sw.js (CACHE = 'susunset-vNN'). Add a CHANGES entry each push. */
-  const APP_V = 57;
+  const APP_V = 58;
   const CHANGES = {
+    58: ['To-dos added to a block\'s notes get a hollow bullet, and ticking one ticks the to-do too', 'Slimmer tool row and filter pills'],
     57: ['Swipe a tick-box item to tick it off', 'To-do tab: filter row and "To-do today" title', 'Edit block: recent types first, Location and Shotlist fold away, add notes from your to-do list', 'Tap an hour on the schedule to add a block there, even over another one', 'Smaller tabs when the tab row is folded'],
     56: ['Scene cards now pop up over the page, so closing one keeps your place', 'Tap a storyboard pill to see its scenes in a pop-up card', 'Tap an item\'s name to open its card; tap the box only to tick it off', 'Every filter row starts on All, with a + to add a tag', 'Lightbulb tips on Notes and Stickies', 'Empty cards now say "Nothing here yet"'],
     55: ['Switching tabs now opens each tab from the top, so nothing hides under the tabs'],
